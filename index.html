@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Longfire</title>
+<meta name="claude:search" content="Longfire: a Norse auto-chess idle game. Place your Oathbearers on the gods' own board and let the band fight its way to Fellsend.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#15110f">
+<link rel="preload" href="assets/fonts/grenze.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-silver" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 6.6 15.1l-3-2.4A5.2 5.2 0 1 1 16 8.6l3.2-2.2A9 9 0 0 0 12 3Z" fill="#c9d2d2"/><path d="M12 3a9 9 0 0 0-1.5 17.9L11 17a5.2 5.2 0 0 1 .5-10.2Z" fill="#8b9797"/><path d="m15.4 15.8 3.4 2.5M16 8.5l3.3-2.2" stroke="#120f10" stroke-width="1.4"/></symbol>
+  <symbol id="i-ember" viewBox="0 0 24 24"><path d="M12 2c1 4.4 6.4 6.6 6.4 12.4A6.5 6.5 0 0 1 12 21a6.5 6.5 0 0 1-6.4-6.6c0-3 1.7-4.5 2.6-7 1 .8 1.5 1.7 1.7 2.8C11.500 8 12 5 12 2Z" fill="#e8742c"/><path d="M12.200 11c.4 2.300 2.700 3.100 2.700 5.700A2.900 2.900 0 0 1 12 19.700a2.900 2.900 0 0 1-2.900-3c0-2 1.900-2.800 3.100-5.700Z" fill="#ffd48a"/></symbol>
+  <symbol id="i-shieldwall" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.200"/><circle cx="12" cy="12" r="2.600" fill="currentColor"/><path d="M12 3v6.500M12 14.500V21M3 12h6.500M14.500 12H21" stroke="currentColor" stroke-width="1.800"/></symbol>
+  <symbol id="i-hunters" viewBox="0 0 24 24"><path d="M7 3c8 3 8 15 0 18" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/><path d="M7 3v18M3 12h17M16.500 8.500 20.500 12l-4 3.500" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-keepers" viewBox="0 0 24 24"><circle cx="8" cy="8" r="4.600" fill="none" stroke="currentColor" stroke-width="2.200"/><path d="m11.500 11.500 8.500 8.500M17 17l2.500-2.500M14.200 14.200l2-2" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></symbol>
+  <symbol id="i-aesir" viewBox="0 0 24 24"><path d="M12 2l4 6-2 2v12h-4V10L8 8Z" fill="currentColor"/><path d="M6.500 14h11" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-vanir" viewBox="0 0 24 24"><path d="M12 22V9" stroke="currentColor" stroke-width="2"/><path d="M12 9C9 8 8.500 5 12 2c3.500 3 3 6 0 7ZM12 14c-4 0-6-2-6-5 3 0 6 1.500 6 5Zm0 0c4 0 6-2 6-5-3 0-6 1.500-6 5Zm0 5c-4 0-6-2-6-5 3 0 6 1.500 6 5Zm0 0c4 0 6-2 6-5-3 0-6 1.500-6 5Z" fill="currentColor"/></symbol>
+  <symbol id="i-jotnar" viewBox="0 0 24 24"><path d="M12 2v20M3.500 7l17 10M20.500 7l-17 10M9 3.500 12 6l3-2.500M9 20.500 12 18l3 2.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-board" viewBox="0 0 24 24"><path d="M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="m9.500 9.500 5 5m0-5-5 5" stroke="currentColor" stroke-width="1.600"/></symbol>
+  <symbol id="i-band" viewBox="0 0 24 24"><path d="M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8ZM5 21c0-5 3-8 7-8s7 3 7 8Z" fill="currentColor"/></symbol>
+  <symbol id="i-hall" viewBox="0 0 24 24"><path d="M12 3 2 12l1.500 1.500L5 12.200V21h14v-8.800l1.500 1.300L22 12ZM12 11c.5 2 3 3 3 5.600a3 3 0 0 1-6 0c0-1.500 1-2 1.400-3.400.5.400.7.800.8 1.300.6-1 .8-2.200.8-3.500Z" fill="currentColor" fill-rule="evenodd"/></symbol>
+  <symbol id="i-saga" viewBox="0 0 24 24"><path d="M5 4c4-1.500 6 0 7 1 1-1 3-2.500 7-1v15c-4-1.200-6 0-7 1-1-1-3-2.200-7-1Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 5v15M7.500 8.500h2M7.500 12h2M14.500 8.500h2M14.500 12h2" stroke="currentColor" stroke-width="1.700"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/><circle cx="16" cy="7" r="2.400" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="17" r="2.400" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-iron" viewBox="0 0 24 24"><path d="M5 9h14l3 8H2Z" fill="#8f9a9c"/><path d="M5 9h7l-1 8H2Z" fill="#5f6b6e"/><path d="M5 9h14l3 8H2Z" fill="none" stroke="#120f10" stroke-width="1.500" stroke-linejoin="round"/></symbol>
+  <symbol id="i-marks" viewBox="0 0 24 24"><path d="M6 3h12l1 18H5Z" fill="#b9a27c"/><path d="M6 3h5l-.5 18H5Z" fill="#8c7753"/><path d="M12.500 6v12M12.500 7l4 2.600-4 2.600M12.500 12l4 5" fill="none" stroke="#120f10" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-feathers" viewBox="0 0 24 24"><path d="M20 3C11 3 5 8 5 15l-2 6 1.500.5L7 17c7 0 12-5 13-14Z" fill="#efe6d2"/><path d="M20 3C14 7 9 12 7 17c7 0 12-5 13-14Z" fill="#2a2320"/><path d="M20 3C13 7 8 12 4 21M8.500 9.500l2 4M12 6.500l1.500 4" fill="none" stroke="#120f10" stroke-width="1.200"/></symbol>
+  <symbol id="i-smithy" viewBox="0 0 24 24"><path d="M3 8h13c0 0 1 3 5 3v2c-4 0-6 1-6 3l2 4H7l2-4c0-3-6-2-6-8Z" fill="currentColor"/></symbol>
+  <symbol id="i-weapon" viewBox="0 0 24 24"><path d="M10 3c5 0 9 3 9 8-3-2-6-2-8-1L6 21l-2.200-1.200L8.600 9Z" fill="currentColor"/></symbol>
+  <symbol id="i-armour" viewBox="0 0 24 24"><path d="M8 3l4 2 4-2 5 4-2 5-2-1v10H7V11l-2 1-2-5Z" fill="currentColor"/></symbol>
+  <symbol id="i-keepsake" viewBox="0 0 24 24"><path d="M5 3c0 6 3 8 7 8s7-2 7-8" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M12 10l5 5-5 7-5-7Z" fill="currentColor"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 4l8 8h-5v8H9v-8H4Z" fill="currentColor"/></symbol>
+  <symbol id="i-boat" viewBox="0 0 24 24"><path d="M11 3v10h9C19 8 16 4.500 11 3ZM9.500 6 4 13h5.500ZM2 15h20c-1 3.500-3.500 5.500-7 5.500H9c-3.500 0-6-2-7-5.500Z" fill="currentColor"/></symbol>
+  <symbol id="i-gate" viewBox="0 0 24 24"><path d="M3 2h4v19H3ZM17 2h4v19h-4ZM8.500 4h2.600v16l-2.600 1ZM12.900 4h2.600v17l-2.600-1Z" fill="currentColor"/></symbol>
+  <symbol id="i-wolf" viewBox="0 0 24 24"><path d="M4 2l5 4h6l5-4v9l-3 5-3 5h-4l-3-5-3-5Zm4.500 8.500 2 2.500h-2.500Zm7 0L13.500 13H16Z" fill="currentColor" fill-rule="evenodd"/></symbol>
+  <symbol id="i-giant" viewBox="0 0 24 24"><path d="M9 2h6l1.500 4L15 9h2.500l4 5-2.500 2-2-2v8h-4v-5h-2v5H7v-8l-2 2-2.500-2 4-5H9L7.500 6Z" fill="currentColor"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l2.800 6.700 7.200.600-5.500 4.700 1.700 7L12 17.200 5.800 21l1.700-7L2 9.300l7.200-.6Z" fill="currentColor"/></symbol>
+  <symbol id="i-sea" viewBox="0 0 24 24"><path d="M2 8c2.500 0 2.500 2 5 2s2.500-2 5-2 2.500 2 5 2 2.500-2 5-2M2 13c2.500 0 2.500 2 5 2s2.500-2 5-2 2.500 2 5 2 2.500-2 5-2M2 18c2.500 0 2.500 2 5 2s2.500-2 5-2 2.500 2 5 2 2.500-2 5-2" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/><path d="M8 5l4-3 4 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M3.500 7l17 10M20.500 7l-17 10M9 3.500 12 6l3-2.500M9 20.500 12 18l3 2.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-soup" viewBox="0 0 24 24"><path d="M2 11h20c0 5-3 8-6 9H8c-3-1-6-4-6-9Z" fill="currentColor"/><path d="M8 8c-1.500-2 1.500-3 0-5M12.500 8c-1.500-2 1.500-3 0-5M17 8c-1.500-2 1.500-3 0-5" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M7.500 7 12 2.500 16.500 7M6 11H4v10h16V11h-2" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-look" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></symbol>
+</defs></svg>
+<div id="app">
+  <section id="stage" aria-label="The board"><canvas id="scene" aria-hidden="true"></canvas></section>
+  <section id="sail" aria-label="The river" hidden><canvas id="river" aria-hidden="true"></canvas><header id="rivertop"><b>The Hope</b><span></span></header><div id="rivernote" aria-live="polite"></div><div id="riverbar"><button id="riverhere" class="btn dark">Find the boat</button><button id="rivershut" class="btn go">Back to the fight</button></div></section>
+  <header id="hud">
+    <button class="where" id="where" aria-label="Open the river map"><b id="place">Vaka</b><span id="cairn"></span><i id="road"></i></button>
+    <div class="purse"><span title="Silver"><svg><use href="#i-silver"/></svg><b id="silver">0</b></span><span title="Embers"><svg><use href="#i-ember"/></svg><b id="embers">0</b></span></div>
+    <button id="menu" class="round" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
+  </header>
+  <div id="boss" hidden><b></b><em></em><div class="bar"><i></i><u></u></div></div>
+  <div id="hour" hidden></div>
+  <div id="note" aria-live="polite"></div>
+  <div id="title" aria-live="polite"></div>
+  <div id="cut" aria-hidden="true"></div>
+  <div id="line"><div id="bonds" aria-label="Bonds"></div><div id="acts"><button id="retry" class="chip hot" hidden>Try again</button><button id="leave" class="chip" hidden>Back to the road</button><button id="speed" class="chip" aria-label="Fight speed" hidden>1×</button><button id="arrange" class="chip"><svg><use href="#i-board"/></svg>Arrange</button></div></div>
+  <div id="dock">
+    <div id="drawer" hidden><button id="shut" aria-label="Close"></button><main id="panel"></main></div>
+    <div id="strip"></div>
+    <nav id="tabs"></nav>
+  </div>
+  <div id="sheet" hidden role="dialog" aria-modal="true"></div>
+</div>
+<script src="src/build.js"></script>
+<script src="src/data/heroes.js"></script><script src="src/data/bonds.js"></script><script src="src/data/foes.js"></script><script src="src/data/halls.js"></script><script src="src/data/keelroof.js"></script><script src="src/data/brightholt.js"></script><script src="src/data/silverdeep.js"></script><script src="src/data/cairns.js"></script><script src="src/data/economy.js"></script><script src="src/data/pieces.js"></script><script src="src/data/lines.js"></script><script src="src/data/text.js"></script><script src="src/data/story.js"></script><script src="src/data/scenes.js"></script><script src="src/data/home.js"></script><script src="src/data/people.js"></script><script src="src/data/papers.js"></script>
+<script src="src/data/film.js"></script><script src="src/data/looks.js"></script><script src="src/data/giants.js"></script><script src="src/data/places.js"></script><script src="src/data/route.js"></script><script src="src/data/stops.js"></script><script src="src/data/tunes.js"></script><script src="src/data/noises.js"></script>
+<script src="src/engine/battle.js"></script><script src="src/engine/tricks.js"></script><script src="src/engine/game.js"></script><script src="src/engine/home.js"></script><script src="src/engine/saga.js"></script>
+<script src="src/platform/save.js"></script><script src="src/platform/services.js"></script><script src="src/platform/audio.js"></script><script src="src/platform/music.js"></script>
+<script src="src/view/sums.js"></script><script src="src/view/film.js"></script><script src="src/view/looks.js"></script><script src="src/view/road.js"></script><script src="src/view/place.js"></script><script src="src/view/tricks.js"></script><script src="src/view/scene.js"></script><script src="src/view/sail.js"></script>
+<script src="src/ui/ui.js"></script><script src="src/ui/panels.js"></script><script src="src/ui/sheets.js"></script><script src="src/ui/hearth.js"></script><script src="src/ui/home.js"></script><script src="src/ui/cub.js"></script><script src="src/ui/forge.js"></script>
+<script src="src/ui/gate.js"></script><script src="src/ui/stall.js"></script><script src="src/ui/book.js"></script>
+<script src="src/ui/burn.js"></script><script src="src/ui/tale.js"></script><script src="src/main.js"></script>
+<script src="src/dev/tester.js"></script>
+</body>
+</html>

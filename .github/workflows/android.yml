@@ -1,0 +1,42 @@
+# Makes the Android game on every push to main. With the signing key in the repository's secrets it makes the file for
+# Google Play (.aab) and one to install by hand (.apk). Without the key it makes a test version only.
+name: Android
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: node tools/build.mjs
+      - run: node phone/make.mjs android
+      - name: Test version, when there is no key yet
+        if: env.KEY == ''
+        run: |
+          cd android && ./gradlew assembleDebug assembleRelease
+          rm -r app/build/outputs/apk/release # only made to see that the store version compiles; without a key it can't be installed
+      - name: Signed version
+        if: env.KEY != ''
+        run: |
+          export KEYSTORE_FILE="$RUNNER_TEMP/upload.keystore"
+          echo "$KEY" | base64 -d > "$KEYSTORE_FILE"
+          cd android && ./gradlew bundleRelease assembleRelease
+          rm "$KEYSTORE_FILE"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: longfire-android-${{ github.run_number }}
+          path: |
+            android/app/build/outputs/bundle/**/*.aab
+            android/app/build/outputs/apk/**/*.apk

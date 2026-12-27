@@ -1,0 +1,89 @@
+/* ui.js: everything that floats over the fight. It shows the state and calls LF.app to change it.
+   The dock at the bottom has the quick row (one tap raises a hero; the bench while arranging) and the tabs. A tab opens a drawer above them, and the board moves up to make room.
+   This file holds the frame: the top line, the dock, notes, bonds, and sheets. The panels are in panels.js, the big moments in sheets.js and burn.js. */
+(() => {
+const LF = globalThis.LF, G = LF.game, E = LF.economy, H = LF.heroes, T = LF.text, $ = s => document.querySelector(s);
+const el = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+const ico = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`, pct = v => Math.round(v * 100) + '%', num = LF.saga.number, short = n => LF.short(n);
+const card = id => `assets/cards/${id}.webp`, face = id => `assets/faces/${id}.webp`, colours = id => `--c1:${H[id].field[0]};--c2:${H[id].field[1]}`;
+const stars = (n, of = 0) => n > 1 || of ? `<span class="stars" aria-label="${n} stars">${'<i></i>'.repeat(n)}${'<i class="no"></i>'.repeat(Math.max(0, of - n))}</span>` : '';
+const cairnIn = n => (n - 1) % 50 + 1;
+/* which tabs exist yet, and what makes the small mark on them appear */
+const TABS = {
+  band: { name: 'Band', open: () => true, mark: () => false },
+  smithy: { name: 'Smithy', open: S => !!S.kit.weapon, mark: S => { const f = G.forgeNext(S); return S.doors.forge === 1 || f && S.iron >= f.c; } },
+  hall: { name: 'Hall', open: () => true, mark: S => U.roomMark(S) },
+  feathers: { name: 'Feathers', open: S => S.best >= E.draws.from && !H.valgard.soon, mark: S => S.feathers >= 1 },
+  saga: { name: 'Saga', open: () => true, mark: S => S.doors.book === 1 || !!LF.tale?.unread(S) },
+};
+const U = {
+  tab: null, step: 1, look: false, cards: new Map(), notes: [], $, el, ico, pct, num, short, card, face, colours, stars, cairnIn, TABS,
+  init() {
+    $('#menu').onclick = () => this.settings(); $('#arrange').onclick = () => LF.app.arrange(); $('#retry').onclick = () => LF.app.challenge(); $('#speed').onclick = () => LF.app.toggleSpeed(); $('#where').onclick = () => LF.app.atGate || LF.sail.browse(); $('#leave').onclick = () => LF.app.leaveGate(); $('#shut').onclick = () => { LF.audio.play('tap'); this.look = false; this.open(null); };
+    $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet' && !$('#sheet').dataset.hold) this.close(); });
+    $('#road').innerHTML = '<i></i>'.repeat(10); addEventListener('resize', () => this.fit(true)); addEventListener('keydown', e => { if (e.key === 'Escape' && !LF.tale.on) this.back(); }); this.build(true); this.fit(true);
+  },
+  tabs() {
+    const S = LF.app.S, open = Object.keys(TABS).filter(k => TABS[k].open(S)), key = LF.app.placing ? 'bar' : open.join(); if (key === this.tabKey) return; const had = this.tabKey && this.tabKey !== 'bar' ? this.tabKey.split(',') : null; this.tabKey = key; const nav = $('#tabs'); nav.classList.toggle('bar', key === 'bar'); if (key === 'bar') return this.placeBar(nav, S);
+    nav.innerHTML = open.map(k => `<button data-tab="${k}" class="${had && !had.includes(k) ? 'new' : ''}" aria-selected="${k === this.tab}">${ico(k)}<span>${TABS[k].name}</span><em hidden></em></button>`).join('');
+    for (const b of nav.querySelectorAll('button')) b.onclick = () => { LF.audio.play('tap'); this.open(b.dataset.tab === this.tab ? null : b.dataset.tab); };
+  },
+  /* open a tab's drawer; null shuts it */
+  open(tab) { if (tab && !TABS[tab].open(LF.app.S)) tab = null; this.tab = tab; for (const b of document.querySelectorAll('#tabs [data-tab]')) { b.setAttribute('aria-selected', b.dataset.tab === tab); if (b.dataset.tab === tab) b.classList.remove('new'); } this.build(true); },
+  /* rebuild the dock and whatever is open above it */
+  build(top) {
+    const S = LF.app.S, A = LF.app, p = $('#panel'), was = p.scrollTop, open = A.placing ? this.look : !!this.tab; this.tabs(); this.cards.clear(); this.hearth = null; $('#drawer').hidden = !open; $('#app').classList.toggle('drawn', open); $('#strip').hidden = open && !A.placing; p.innerHTML = '';
+    if (A.placing) this.bench(); else if (!open) this.quick($('#strip'), S); if (open) A.placing ? this.arranging(p, S) : this[this.tab](p, S); p.scrollTop = top ? 0 : was; this.refresh(); this.fit();
+  },
+  /* one step back: shuts whatever lies on top. False when nothing is open. Android's back button and the Escape key both come here */
+  back() {
+    const s = $('#sheet'); if (LF.tale?.on) LF.tale.step(); else if (!s.hidden) { if (!s.dataset.hold) this.close(); } else if (LF.sail.open === 'look' || LF.sail.looking) LF.sail.leave(); else if (this.tab) this.open(null); else if (this.look) { this.look = false; this.build(true); } else if (LF.app.atGate) LF.app.leaveGate(); else if (LF.app.placing && LF.app.S.tally.clears) LF.app.fight(); else return false; return true;
+  },
+  /* tell the scene how much of the screen is covered, so the board sits in the rest */
+  fit(now) { const d = $('#dock').offsetHeight, h = $('#hud').offsetHeight; $('#app').style.setProperty('--dock', d + 'px'); LF.scene.covers(h - 4, d + 26, now); },
+
+  /* ---------- small changes, a few times a second ---------- */
+  refresh() {
+    const S = LF.app.S, A = LF.app, n = S.stage, C = LF.cairn(n); $('#silver').textContent = short(S.silver); $('#embers').textContent = short(S.embers); $('#place').textContent = A.atGate ? LF.home.giant.name : C.place.name; $('#cairn').textContent = A.atGate ? 'ninety seconds' : `${C.hall.marker} ${cairnIn(n)} of 50`; $('#hud').classList.toggle('gate', !!A.atGate); $('#leave').hidden = !A.atGate;
+    [...$('#road').children].forEach((i, k) => { const m = n - C.step + k; i.className = (k < C.step ? 'done ' : k === C.step ? 'now ' : '') + (k === 9 ? 'boss ' : '') + (m === S.wall ? 'wall' : ''); });
+    this.tabs(); for (const b of document.querySelectorAll('#tabs [data-tab]')) b.querySelector('em').hidden = b.dataset.tab === this.tab || !TABS[b.dataset.tab].mark(S);
+    $('#retry').hidden = !(S.wall && S.stage !== S.wall && !A.placing && !A.atGate); $('#line').classList.toggle('tight', !$('#retry').hidden); if (S.wall) $('#retry').textContent = LF.cairn(S.wall).boss ? 'Boss' : `Try ${cairnIn(S.wall)}`;
+    $('#arrange').hidden = A.placing || !!A.atGate; $('#hud').classList.toggle('placing', A.placing); $('#speed').textContent = A.speed() + '×'; $('#speed').hidden = A.placing || S.best < E.doubleFrom - 1; $('#acts').classList.toggle('call', S.tries > 1 && !A.placing);
+    const left = G.hourLeft(S); $('#hour').hidden = !left; if (left) $('#hour').textContent = `Wolf’s Hour, ${Math.ceil(left / 60e3)} min`;
+    if (!A.placing) { if (!this.tab) this.tick.quick.call(this, S); this.tick[this.tab]?.call(this, S); } this.bondChips(S); this.bell(S);
+  },
+  bondChips(S) {
+    const B = LF.countBonds(Object.keys(S.board)), key = JSON.stringify(Object.values(B).map(b => [b.n, b.level])); if (key === this.bondKey) return; const old = this.bondState; this.bondKey = key; this.bondState = B; const own = LF.countBonds(G.owned(S));
+    $('#bonds').innerHTML = Object.keys(B).filter(k => B[k].n && own[k].n > 1).sort((a, b) => B[b].level - B[a].level || B[b].n - B[a].n).slice(0, 5).map(k => `<button class="bond ${B[k].level ? 'on' : ''} ${old && B[k].level > (old[k]?.level || 0) ? 'pop' : ''}" data-b="${k}" aria-label="${LF.bonds[k].name} ${B[k].n}">${ico(k)}${B[k].n}</button>`).join('');
+    for (const b of document.querySelectorAll('.bond')) b.onclick = () => { const k = b.dataset.b, d = LF.bonds[k], v = this.bondState[k]; this.toast(null, `<b>${d.name} ${v.n}</b><br>${d.tell(pct(v.value || Object.values(d.at)[0]))}${v.level ? '' : `, from ${v.next}`}`, { now: true }); };
+    if (old) for (const k in B) for (const [n, word] of [[4, 'four'], [2, 'two']]) if (B[k].n >= n && !S.told[`bond.${k}.${n}`]) { S.told[`bond.${k}.${n}`] = 1; if (n === 4) S.told[`bond.${k}.2`] = 1; this.kraka(`<b>${LF.bonds[k].name}</b><br>${LF.told.bonds[k][word]}`); break; }
+  },
+  /* every frame */
+  frame(t, dt) {
+    const A = LF.app, b = A.battle, u = b?.units.find(x => x.boss), show = u && A.phase === 'fight', box = $('#boss'); if (box.hidden !== !show) box.hidden = !show;
+    if (show) { if (box.dataset.id !== u.id) { box.dataset.id = u.id; box.querySelector('b').textContent = LF.foes[u.id].name; box.querySelector('em').textContent = ''; box.classList.remove('over'); }
+      if (A.atGate) { const done = Object.values(b.facts.dealt).reduce((a, n) => a + n, 0), best = A.S.giant.best, over = done > best; box.querySelector('em').textContent = short(done); if (box.classList.contains('over') !== over) { box.classList.toggle('over', over); if (over && best) LF.audio.play('win'); } box.querySelector('i').style.transform = `scaleX(${over ? 1 : done / best})`; } else box.querySelector('i').style.transform = `scaleX(${Math.max(0, u.hp / u.max)})`; box.querySelector('u').style.transform = `scaleX(${Math.max(0, 1 - A.tau / b.limit)})`; }
+    this.drawHearth(t, dt); if ((this.clock = (this.clock || 0) + dt) > .2) { this.clock = 0; this.refresh(); }
+  },
+
+  /* ---------- notes, titles and Oaths ---------- */
+  /* one note at a time; the rest wait their turn. Notes without anyone to say them are plain */
+  toast(id, html, o = {}) { if (o.now) this.notes.length = 0; if (this.notes.length > 5) this.notes.splice(0, this.notes.length - 5); this.notes.push({ id, html }); if (!this.noting || o.now) this.nextNote(); },
+  kraka(html, o) { this.toast('kraka', html, o); },
+  nextNote() {
+    clearTimeout(this.noteOut); if (LF.tale?.on) { this.noting = false; $('#note').innerHTML = ''; return; } const q = this.notes.shift(), box = $('#note'); box.innerHTML = ''; this.noting = !!q; if (!q) return; const words = q.html.replace(/<[^>]+>/g, '').length, ms = Math.max(1700, Math.min(5200, 1300 + words * 42)) * (this.notes.length > 2 ? .7 : 1);
+    const pic = q.id ? `<img src="${face(q.id)}" alt="">` : ''; const t = el(`<div class="toast ${pic ? '' : 'plain'}" style="animation-duration:${ms}ms">${pic}<span>${q.html}</span></div>`); box.append(t); this.noteOut = setTimeout(() => this.nextNote(), ms);
+  },
+  title(a, b) { const t = $('#title'); t.innerHTML = `<b>${a}</b>${b ? `<span>${b}</span>` : ''}`; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); },
+  cut(id) { const c = $('#cut'); c.innerHTML = `<div class="edge"></div><div class="art" style="${colours(id)}"><img src="assets/eyes/${id}.webp" alt=""><div class="lines"></div><div class="shade"></div></div><p><small>${H[id].oath.name}</small>${H[id].oath.says}</p>`; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); },
+  pop(id) { for (const c of [this.cards.get(id)?.el, $(`.q[data-id=${id}]`)]) if (c) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } },
+
+  /* ---------- sheets ---------- */
+  sheet(html, o = {}) { const s = $('#sheet'); s.className = o.mid ? 'mid' : ''; s.innerHTML = ''; const d = el(`<div class="${o.cls || ''}" style="${o.full ? 'height:100%' : ''}">${html}</div>`); s.append(d); s.hidden = false; if (o.full) { s.classList.add('shy'); setTimeout(() => s.classList.remove('shy'), 450); } if (o.hold) s.dataset.hold = 1; else delete s.dataset.hold; const c = d.querySelector('.close'); if (c) c.onclick = () => this.close(); return d; },
+  close() { const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; delete s.dataset.hold; const next = this.after; this.after = null; next?.(); },
+  /* sheets wait for each other too: show this one as soon as nothing else is open */
+  later(fn) { if ($('#sheet').hidden) fn(); else { const old = this.after; this.after = () => { if (old) { old(); this.later(fn); } else fn(); }; } },
+  confirm(a, b, yes, fn) { const d = this.sheet(`<div class="pad"><h2>${a}</h2><p style="margin:8px 0 16px;font-size:18px">${b}</p><div class="row"><button class="btn dark grow" data-no>Not yet</button><button class="btn grow" data-yes>${yes}</button></div></div>`); d.querySelector('[data-no]').onclick = () => this.close(); d.querySelector('[data-yes]').onclick = () => { this.close(); fn(); }; },
+};
+LF.ui = U;
+})();

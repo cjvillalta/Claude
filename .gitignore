@@ -1,0 +1,11 @@
+node_modules
+/www/
+/android/
+/ios/
+capacitor.config.json
+*.keystore
+*.jks
+*.p8
+*.p12
+.DS_Store
+__pycache__/

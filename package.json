@@ -1,0 +1,27 @@
+{
+  "name": "longfire",
+  "version": "0.9.0",
+  "private": true,
+  "description": "Longfire, a Norse idle RPG. Plain scripts, no bundler. The packages below are only for the phone builds.",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "python3 -m http.server 8123",
+    "check": "node tools/check.mjs -v",
+    "pace": "node tools/pace.mjs 60 -settle",
+    "www": "node tools/build.mjs",
+    "android": "node tools/build.mjs && node phone/make.mjs android",
+    "ios": "node tools/build.mjs && node phone/make.mjs ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/preferences": "9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

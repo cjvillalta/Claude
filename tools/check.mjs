@@ -1,0 +1,50 @@
+/* checks that every hall, enemy, boss, hero and scene has everything the game needs, before a build goes out.
+   node tools/check.mjs [--store]   --store also wants the papers filled in. Ends with 1 when something is missing. */
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import load, { FILES } from './load.mjs';
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), LF = load([...FILES, 'data/film', 'data/looks', 'data/places', 'data/route', 'data/stops', 'data/people', 'data/papers', 'data/tunes', 'data/noises']), wrong = [], later = [];
+const bad = (...w) => wrong.push(w.join(' ')), todo = (...w) => later.push(w.join(' ')), file = (p, who) => fs.existsSync(path.join(root, p)) || (bad('missing file', p, 'for', who), false);
+const T = LF.text, slots = (t, ok, who) => { for (const m of String(t).matchAll(/\{(\w+)\}/g)) if (!ok.includes(m[1])) bad('unknown word', m[0], 'in', who); };
+
+/* who has a picture: their own frames, or somebody else's until theirs are painted */
+const drawn = id => LF.film?.[id] ? 'film' : LF.looks.foes?.[id] ? 'borrowed' : null, seen = new Set();
+const person = (id, what) => { if (seen.has(id)) return; seen.add(id); const d = drawn(id); if (!d) bad('no picture for', what, id); else if (d !== 'film') todo(what, id, 'has a', d, 'picture'); else file(`assets/figures/${id}.webp`, id); };
+
+for (let n = 1; n <= LF.halls.length * 50; n++) {
+  const C = LF.cairn(n), wave = LF.waveFor(n), R = LF.stageRow(n); if (!wave.length) bad('nobody at stage', n); for (const k of ['hp', 'dps', 'silver', 'hour']) if (!(R[k] > 0)) bad('no', k, 'at stage', n);
+  for (const f of wave) { const F = LF.foes[f.id]; if (!F) { bad('unknown foe', f.id, 'at stage', n); continue; } if (!(f.hp > 0)) bad('no health for', f.id, 'at stage', n); if (f.id !== 'changeling') person(f.id, F.boss ? 'boss' : 'foe'); if (!F.name || !F.boss && !F.counted?.includes('{n}')) bad('no name to count for', f.id); if (!F.boss && !T.foeHint[f.id]) bad('no hint for', f.id); }
+  for (const [c, r] of [...(C.holes || []), ...(C.gold || [])]) if (!(c >= 0 && c < 3 && r >= 0 && r < 5)) bad('a square off our side at stage', n);
+}
+for (const h of LF.halls) {
+  if (h.places.length !== 5) bad(h.id, 'has', h.places.length, 'places'); if (!T.choice[h.id]) bad('no raid or settle words for', h.id); if (!LF.scenes[h.id]?.length) bad('no scenes for', h.id); const stops = LF.stops[h.id];
+  for (let i = 1; i <= 50; i++) if (!stops?.[i]?.name || !stops[i].note) bad('no stop', i, 'on the river of', h.id); const H = LF.river.hidden[h.id]; if (!H || H.spots.length !== 51) bad('no hidden picture for', h.id); else file(`assets/map/whole-${h.id}.webp`, h.id);
+  for (const p of h.places) {
+    if (!T.places[p.name]) bad('no words for the place', p.name); if (!LF.river.arrive[p.name]) bad('no arrival line for', p.name); if (!LF.places[p.realm]) { if (LF.looks.places?.[p.realm]) todo('place', p.realm, 'borrows another'); else bad('no picture for the place', p.realm); }
+    for (const k of ['bossBefore', 'bossHint']) if (!T[k]?.[p.boss]) bad('no', k, 'for', p.boss); const l = LF.lines.boss_beaten[p.boss === 'barrowking' ? 'audun' : p.boss]; if (!l && !LF.lines.boss_beaten[T.choice[h.id]?.settle[2]]) bad('no line for beating', p.boss); if (!T.bossAfter[p.boss] && p !== h.places[4]) bad('no bossAfter for', p.boss);
+  }
+}
+for (const id of LF.heroOrder) {
+  const h = LF.heroes[id]; for (const k of ['name', 'short', 'she', 'her', 'obj', 'line']) if (!h[k]) bad('no', k, 'for', id); if (!LF.ranks[h.rank] || !LF.bonds[h.kin] || !LF.bonds[h.calling]) bad('odd rank or bond for', id);
+  if (h.soon) { todo('hero', id, 'isn’t in the game yet'); continue; } for (const k of ['cards', 'faces', 'eyes']) file(`assets/${k}/${id}.webp`, id); person(id, 'hero'); if (!h.join && !LF.told.arrivals[id]) bad('nobody opens the door for', id);
+}
+for (const hall in LF.scenes) for (const s of LF.scenes[hall]) { if (!s.lines?.length) bad('empty scene', s.id); for (const [who] of s.lines) { const id = LF.faces[who.toLowerCase()] || who.toLowerCase(); if (who !== '*' && who !== '{teller}' && !LF.people.includes(id)) todo('scene', s.id, 'has no portrait of', who); } }
+for (const id of LF.people) file(`assets/people/${id}.webp`, id);
+/* what opens at home: words, pictures and figures for the harbour, the cub, the forge, the book, the gate and the stall */
+const W = LF.home, E = LF.economy, need = (o, keys, who) => { for (const k of keys.split(' ')) if (!o?.[k] || Array.isArray(o[k]) && !o[k].length) bad('no', k, 'for', who); };
+need(W, 'harbour cub forge giant book shop', 'home'); need(W.harbour, 'name boats opensLine out back feather early', 'the harbour'); need(W.cub, 'name sizes naming fed full home gifts afterSettle', 'the cub'); need(W.forge, 'name smith opensLine quench asks suggestions named lines', 'the forge');
+need(W.giant, 'name rule opens giants results', 'the gate'); need(W.book, 'name opens starred unstarred empty share foot', 'the book'); need(W.shop, 'name top ring ringPlain ringSmall ringManage four heroes feathers thanks plainCancelled restored restoredAlready restoredNone plainNoHeroes', 'the stall');
+for (const f of ['harbour', 'boats', 'den']) file(`assets/scenes/${f}.webp`, 'home'); for (const list of Object.values(E.harbour.boats)) for (const i of list) if (!W.harbour.boats[i]?.name) bad('no name for boat', i);
+E.cub.sizes.forEach((z, i) => { const q = W.cub.sizes[i]; if (!q || q.atMeal !== z.meals || q.moreHoursAway !== z.hours) bad('the words about the cub’s size', i + 1, 'don’t match the numbers'); person('cub' + (i + 1), 'cub'); });
+for (const g of LF.giants) { need(g, 'name look before best', 'giant ' + g.id); if (!LF.film[g.look]) bad('no picture to lend to giant', g.id); if (!LF.foes[g.id]) bad('no fight for giant', g.id); }
+for (const l of [...W.harbour.out, ...W.harbour.back, ...W.harbour.feather, W.harbour.early]) slots(l, ['boat', 'hero', 'She', 'her', 'found'], 'the harbour'); for (const l of [...W.cub.fed, ...W.cub.home, ...Object.values(W.cub.gifts), W.cub.naming.done]) slots(l, ['cub', 'hero', 'her', 'n'], 'the cub'); for (const l of [...W.forge.lines, ...W.forge.named]) slots(l, ['thing', 'hero', 'She', 'n'], 'the forge'); for (const l of Object.values(W.giant.results).flat()) slots(l, ['seconds'], 'the gate');
+for (const id of E.shop.bundle.heroes) if (!LF.heroes[id]) bad('nobody called', id, 'in the bundle');
+/* every sound the code asks for is in the file, and every hall has its tune */
+const code = d => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? code(`${d}/${e.name}`) : e.name.endsWith('.js') ? [fs.readFileSync(path.join(root, d, e.name), 'utf8')] : []).join('\n'), src = ['src/ui', 'src/view', 'src/platform', 'src/main.js'].map(d => d.endsWith('.js') ? fs.readFileSync(path.join(root, d), 'utf8') : code(d)).join('\n');
+for (const m of src.matchAll(/(?:audio\.play|\bsnd)\(([^;]*?)\)/g)) for (const q of m[1].split(',')[0].replace(/^.*\?(?=[^?]*:)/, '').matchAll(/'([a-z]+)'/g)) if (!LF.noises[q[1]]) bad('no sound called', q[1]); file('assets/sound/noises.mp3', 'the sounds');
+for (const n of new Set(src.match(/ROAD = \{[^}]*\}/)[0].match(/'\w+'/g).map(x => x.slice(1, -1)).concat('vaka', 'boss'))) { file(`assets/sound/${n}.mp3`, 'the music'); if (!(LF.tunes[n] > 20)) bad('no length for the tune', n); } for (const h of LF.halls) if (!new RegExp(`ROAD = \\{[^}]*${h.id}:`).test(src)) bad('no tune for', h.id);
+/* the draws add up, and nothing sold leads to a feather */
+const odds = Object.values(LF.economy.draws.odds).reduce((a, b) => a + b); if (Math.abs(odds - 1) > 1e-9) bad('the odds add up to', odds);
+/* words that would change the age rating */
+const words = [T, LF.lines, LF.told, LF.scenes, LF.hallLines, LF.stops, LF.home].map(x => JSON.stringify(x)).join(' '); for (const w of [/\bblood(?!ughadda|y hair)\b/i, /\bfuck|\bshit\b|\bbastard\b/i]) { const m = words.match(w); if (m) todo('a word to look at:', words.slice(Math.max(0, m.index - 40), m.index + 40)); }
+for (const k in LF.maker) if (!LF.maker[k]) (process.argv.includes('--store') ? bad : todo)('the papers still say', `[${LF.blanks[k]}]`);
+
+const same = [...new Set(later)]; console.log(`${wrong.length} wrong, ${same.length} still to come`); for (const w of new Set(wrong)) console.log('  WRONG', w); if (process.argv.includes('-v')) for (const w of same) console.log('  later', w); process.exitCode = wrong.length ? 1 : 0;
