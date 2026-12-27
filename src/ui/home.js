@@ -208,7 +208,7 @@
       name: () => 'The fire',
       ico: 'hall',
       open: () => true,
-      mark: S => S.embers >= G.fireCost(S) || G.hourReady(S),
+      mark: S => S.embers >= G.fireCost(S) || G.hourReady(S) || U.burnNow(S),
       left: S => [`Level ${S.fire}`, 'The longfire at Vaka'],
       right: S => [`${Object.keys(S.choices).length} of 8`, 'lamps lit'],
       draw: (h, t, dt) => U.drawFire(h, t, dt),
@@ -242,17 +242,19 @@
           this.build(true);
         };
       this[this.room + 'Room'](p.querySelector('.room'), S);
-      const cv = p.querySelector('.hearth canvas'),
-        b = cv.getBoundingClientRect(),
+      this.hearth = this.canvas(p.querySelector('.hearth canvas'));
+    },
+    canvas(cv) {
+      const b = cv.getBoundingClientRect(),
         q = Math.min(2, devicePixelRatio || 1);
       cv.width = b.width * q;
       cv.height = b.height * q;
-      this.hearth = { x: cv.getContext('2d'), d: q, w: b.width, h: b.height, cv };
+      return { x: cv.getContext('2d'), d: q, w: b.width, h: b.height, cv };
     },
-    /* the moving painting of whichever room is open */
+    /* the moving painting of the smithy, or of whichever room is open */
     drawHearth(t, dt) {
       const h = this.hearth;
-      if (h) ROOMS[this.room].draw(h, t, dt);
+      if (h) (h.draw || ROOMS[this.room].draw)(h, t, dt);
     },
 
     /* ---------- boats: tap somebody on the bench to put them in the first boat with room, tap them again to take them out ---------- */
@@ -404,8 +406,22 @@
       if (redo) this.build();
     }
     if (this.room !== 'fire') return;
-    const f = $('#feed');
+    const f = $('#feed'),
+      all = $('#feedall');
     if (f) f.disabled = S.embers < G.fireCost(S);
+    if (all) {
+      const q = G.fed(S),
+        words = `To level ${q.fire}`;
+      all.hidden = q.up < 2;
+      if (all.textContent !== words) all.textContent = words;
+    }
+    // Kraka has counted, or counted anew
+    const again = $('.again'),
+      sum = U.ahead(S);
+    if (again && sum && again.dataset.sum !== JSON.stringify(sum)) {
+      if (sum.worth !== again.classList.contains('now')) this.build();
+      else U.road(again, sum);
+    }
     const d = $('#hourtext');
     if (d) d.textContent = U.hourText(S);
   };

@@ -22,14 +22,32 @@
     ),
     NAMELESS = { weapon: 'A plain weapon', armour: 'Plain armour', keepsake: 'A plain keepsake' };
   const holder = (S, seat) => Object.keys(S.seats).find(id => S.seats[id] === seat);
+  /* the painted pieces (assets/gear.webp, eight across and four down): each kind in five steps, then what the bosses leave, from cairn 40 on.
+     On an anvil the long ones lie down. LIE: how many degrees they are turned for that. AIR: what is left under each picture then, in hundredths of its height */
+  const FINER = [5, 12, 20, 30], // from these levels on a piece looks one step finer
+    LIE = { 0: 60, 1: 62, 2: 45, 3: 62, 4: 45, 15: 52, 18: 50, 20: 36, 23: 57 },
+    AIR = '34 32 32 28 28 9 10 14 10 14 9 16 14 16 14 38 6 4 33 6 37 6 8 27 12 4 4 10 6 9 8 6'.split(' '),
+    KINDS = Object.keys(LF.gearKinds);
   Object.assign(U, {
     BATHS,
+    /* the picture of whatever hangs on a place. i: its number on the sheet */
+    gearPic(S, seat, kind) {
+      const lv = S.gear[seat]?.[kind] || 0,
+        n = S.named[seat + '.' + kind],
+        i = LF.pieces[n] ? 11 + n / 10 : KINDS.indexOf(kind) * 5 + FINER.filter(v => lv >= v).length;
+      return { i, turn: LIE[i] || 0, air: +AIR[i], bare: !lv };
+    },
+    /* the same in the text, as large as the letters round it */
+    gear(S, seat, kind) {
+      const { i, turn, air, bare } = this.gearPic(S, seat, kind);
+      return `<i class="gear ${bare ? 'bare' : ''}" style="--c:${i % 8};--r:${i >> 3};--turn:${turn}deg;--air:${air}"></i>`;
+    },
     /* one cell of the table on its forge side */
     temperCell(S, seat, kind) {
       const key = seat + '.' + kind,
         b = BATHS[S.bath[key]],
         name = G.calledOf(S, key);
-      return `${ico(b ? b.id : kind)}<b>${b ? { sea: 'Sea', snow: 'Snow', soup: 'Soup' }[b.id] : 'Plain'}</b>${name ? `<small>${name}</small>` : ''}`;
+      return `${this.gear(S, seat, kind)}<b>${b ? ico(b.id) : ''}${b ? { sea: 'Sea', snow: 'Snow', soup: 'Soup' }[b.id] : 'Plain'}</b>${name ? `<small>${name}</small>` : ''}`;
     },
     piece(seat, kind) {
       const S = LF.app.S,
@@ -47,7 +65,7 @@
           (_, i) => ideas[(from + i * 5) % ideas.length],
         ).filter((n, i, a) => a.indexOf(n) === i);
       const d = this
-        .sheet(`<button class="close" aria-label="Close">×</button><div class="anvil ${S.bath[key] || ''}">${ico(kind)}<div class="steam">${'<i></i>'.repeat(7)}</div></div><div class="pad piece"><h2>${name || NAMELESS[kind]}</h2><p class="dim small">${id ? `${H[id].short} has it. ` : 'Nobody stands in that place now. '}Level ${lv}.${found?.line ? ' ' + found.line : ''}</p>
+        .sheet(`<button class="close" aria-label="Close">×</button><div class="anvil ${S.bath[key] || ''}">${this.gear(S, seat, kind)}<div class="steam">${'<i></i>'.repeat(7)}</div></div><div class="pad piece"><h2>${name || NAMELESS[kind]}</h2><p class="dim small">${id ? `${H[id].short} has it. ` : 'Nobody stands in that place now. '}Level ${lv}.${found?.line ? ' ' + found.line : ''}</p>
       <div class="baths" role="group" aria-label="Where to cool it">${W.quench
         .map(q => {
           const on = S.bath[key] === q.id;
@@ -145,7 +163,7 @@
             ]
               .filter(Boolean)
               .join(' ');
-          return `<div class="named-row">${ico(kind)}<span><b>${G.calledOf(S, key) || (n ? `A better ${kind}` : NAMELESS[kind])}</b><br><small>${q?.line ? q.line + ' ' : ''}${does || (id ? `${H[id].short} has it.` : '')}</small></span></div>`;
+          return `<div class="named-row">${this.gear(S, seat, kind)}<span><b>${G.calledOf(S, key) || (n ? `A better ${kind}` : NAMELESS[kind])}</b><br><small>${q?.line ? q.line + ' ' : ''}${does || (id ? `${H[id].short} has it.` : '')}</small></span></div>`;
         })
         .join('')}</div>`;
     },

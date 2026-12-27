@@ -156,7 +156,7 @@ class Piece:
                 '-c:a',
                 'libmp3lame',
                 '-b:a',
-                '112k',
+                '96k',
                 f'{OUT}/{self.name}.mp3',
             ],
             check=True,

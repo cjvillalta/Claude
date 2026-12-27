@@ -21,7 +21,7 @@ A Norse idle RPG. The band fights its way up the last open river while the playe
 ## Before a build
 Node 24 or newer, and `npm ci` once.
 - `npm run check` lists what is missing and what still uses a stand-in, and reads every welcome back that Kraka can write.
-- `npm run pace` plays an hour without a screen and prints when each boss falls.
+- `npm run pace` plays an hour without a screen, starts over whenever Kraka advises it, and prints when each boss falls.
 - `npm run www` puts the phone version in `www/`. It stops if a test shortcut, a link to the internet or more than 60 MB got in.
 - `npm run format` lays the code out the same way everywhere. Run it before you hand in a change.
 
@@ -32,7 +32,8 @@ These open the game in Chrome by themselves. Pictures land in a folder called `l
 | --- | --- |
 | `node tools/dev/play.mjs 1 50` | A tireless player. It plays from one stage to another on a fast clock, shuffles the band, presses buttons at random, closes the game in the middle of things, and ends with a fault if the game made an error or forgot something |
 | `node tools/dev/dark.mjs` | The phone goes dark at every awkward moment, for a minute or for a night. No question and no pay may be lost, and nobody sails on without a tap |
-| `node tools/dev/film.mjs boss STAGE=50` | One sheet of pictures of a moment. The other films are places, map, trips, onward (a tap to the next level), newcomer (the first minutes at a human pace), ends (the last moment of a fight), smoke, choices and giants |
+| `node tools/dev/film.mjs boss STAGE=50` | One sheet of pictures of a moment. The other films are places, map, trips, onward (a tap to the next level), newcomer (the first minutes at a human pace), ends (the last moment of a fight), again (starting over), smoke, choices and giants |
+| `node tools/dev/minutes.mjs 12` | Twelve minutes of somebody attentive who has never seen the game, with a picture and the time whenever something shows up for the first time. A later run can begin where an earlier one was: `minutes.mjs 30 12` |
 | `node tools/dev/fights.mjs print before.json` | 2,400 fights without a screen. Do it before and after a change to the rules, and `fights.mjs differ` names the stages the change touched |
 | `npm run www`, then `node tools/dev/phone.mjs` | The phone version with a pretend phone behind it: back button, age check, second copy of the save |
 | `node tools/dev/speed.mjs start` | How long a first visit takes on a phone connection. `fight`, `parts` and `map` show what one picture spends its time on |

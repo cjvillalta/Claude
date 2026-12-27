@@ -7,15 +7,43 @@
     T = LF.text,
     U = LF.ui,
     { $, el, ico, pct, num, short, card, face, colours, stars, cairnIn } = U;
-  const KIND = { weapon: 'weapon', armour: 'armour', keepsake: 'keepsake' };
+  const more = v => (v < 10.995 ? '+' + pct(v - 1) : '×' + num(Math.round(v))); // +40%, and once that gets long ×83
+  const nowNext = (a, b) => (a === b ? a : `${a} <u>${b}</u>`);
+  const hours = h => Math.floor(h) + ['', '¼', '½', '¾'][Math.floor((h % 1) * 4)];
+  const stop = n => `${LF.cairn(n).hall.marker} ${cairnIn(n)}`;
   /* where the people in the hall came from */
   const homes = S => {
     const from = LF.halls.filter(h => S.choices[h.id] === 'settle').map(h => h.name);
     return from.length > 2 ? `${['three', 'four'][from.length - 3] || from.length} halls` : from.join(' and ');
   };
   Object.assign(U, {
+    stop,
+    /* what the longfire does at one of its levels and at another */
+    fireGains: (a, b) =>
+      `<div class="gain">${[
+        ['Strength', more(G.firePower(a)), more(G.firePower(b))],
+        ['Silver', more(G.fireSilver(a)), more(G.fireSilver(b))],
+        ['Highest level', G.cap(a), G.cap(b)],
+        ['Hours away', hours(G.hoursOut(a)), hours(G.hoursOut(b))],
+      ]
+        .map(([n, x, y]) => `<div><span>${n}</span><b>${nowNext(x, y)}</b></div>`)
+        .join('')}</div>`,
+    /* what Kraka has counted, in the box about starting over: when they'd be back, and where they'd be after a while */
+    road(box, sum) {
+      const w = this.aheadWords(sum),
+        back = box.querySelector('[data-back]'),
+        far = box.querySelector('[data-ahead]');
+      if (!back) return;
+      box.dataset.sum = JSON.stringify(sum);
+      back.hidden = !sum.back;
+      back.innerHTML = `<span>Back here in</span><b>${w.back}</b>`;
+      far.hidden = false;
+      far.innerHTML = `<span>In ${w.ahead}</span><b>${sum.further ? `${w.further} ${sum.further > 0 ? 'further' : 'behind'}` : 'no further than like this'}</b>`;
+    },
     /* ---------- the quick row: whoever is on the board, one tap to raise, hold to look closer ---------- */
+    crowded: S => (innerWidth - 66) / Object.keys(S.board).length < 50, // there's no room for more than four signs under a face
     quick(p, S) {
+      p.classList.toggle('many', this.crowded(S));
       p.innerHTML =
         LF.heroOrder
           .filter(id => S.board[id])
@@ -119,18 +147,25 @@
         S.doors.forge = 2;
         this.temper = true;
       }
-      const temper = S.doors.forge && this.temper;
-      p.innerHTML = `<div class="row"><div class="stock">${ico('iron')}<b id="iron"></b><span>iron</span></div><button class="btn grow" id="forge">Spend the iron</button></div>${S.doors.forge ? `<div class="seg wide" role="group" aria-label="What to do with the pieces"><button data-side="" aria-pressed="${!temper}">Raise them</button><button data-side="1" aria-pressed="${!!temper}">${LF.home.forge.name}</button></div>` : ''}
-      <p class="dim small">${temper ? `${LF.home.forge.smith[S.choices.silverdeep]} Tap a piece to cool it in the sea, in snow or in soup, or to give it a name.` : 'Gear hangs on the places, not on people. Whoever takes a place takes up what’s there.'}</p>
-      <div class="forge ${temper ? 'temper' : ''}"><div class="fh"><span></span>${kinds.map(k => `<span>${LF.gearKinds[k].name}<small>${LF.gearKinds[k].does}</small></span>`).join('')}</div>${rows
+      const temper = S.doors.forge && this.temper,
+        about = temper
+          ? LF.home.forge.smith[S.choices.silverdeep]
+          : 'Gear hangs on the places, not on people. Whoever takes a place takes up what’s there.';
+      p.innerHTML = `<div class="hearth smith"><canvas></canvas><div class="lv"><b id="iron"></b><span>${ico('iron')}iron</span></div><button class="btn" id="forge">Spend the iron</button></div>${S.doors.forge ? `<div class="seg wide" role="group" aria-label="What to do with the pieces"><button data-side="" aria-pressed="${!temper}">Raise them</button><button data-side="1" aria-pressed="${!!temper}">${LF.home.forge.name}</button></div>` : ''}
+      ${temper ? '<p class="dim small">Tap a piece to cool it in the sea, in snow or in soup, or to give it a name.</p>' : ''}
+      <div class="forge ${temper ? 'temper' : ''}"><div class="fh"><span></span>${kinds.map(k => `<span>${LF.gearKinds[k].name}<small>${S.kit[k] ? LF.gearKinds[k].does : `after ${LF.halls[0].marker} ${E.gear.kinds[k].boss}`}</small></span>`).join('')}</div>${rows
         .map((g, i) => {
           const id = at(i);
           return `<div class="fr"><div class="who" style="${id ? colours(id) : ''}">${id ? `<i style="background-image:url(${face(id)})"></i>` : '<i></i>'}<b>${id ? H[id].short : 'Empty'}</b></div>${kinds.map(k => `<button data-s="${i}" data-k="${k}" class="${S.named[i + '.' + k] || S.called[i + '.' + k] ? 'named' : ''} ${S.bath[i + '.' + k] || ''}"></button>`).join('')}</div>`;
         })
-        .join('')}</div>${this.known(S)}`;
+        .join('')}</div><p class="dim small hangs">${about}</p>${this.known(S)}`;
+      this.hearth = { ...this.canvas(p.querySelector('.smith canvas')), draw: (h, t, dt) => this.drawSmithy(h, t, dt) };
+      if (this.smith) this.smith.blows = [];
       $('#forge').onclick = () => {
-        if (G.forgeAll(S)) {
-          LF.audio.play('forge');
+        const next = G.forgeNext(S),
+          times = G.forgeAll(S);
+        if (times) {
+          this.strike(next, times);
           LF.app.changed();
         }
       };
@@ -146,7 +181,7 @@
             LF.audio.play('tap');
             this.piece(+b.dataset.s, b.dataset.k);
           } else if (G.forge(S, +b.dataset.s, b.dataset.k)) {
-            LF.audio.play('forge');
+            this.strike({ seat: +b.dataset.s, kind: b.dataset.k });
             b.classList.remove('pop');
             void b.offsetWidth;
             b.classList.add('pop');
@@ -158,8 +193,9 @@
     /* ---------- the longfire's room in the hall. The painting over it comes from hearth.js, the other rooms are in home.js ---------- */
     fireRoom(p, S) {
       const c = G.fireCost(S),
-        next = { ...S, fire: S.fire + 1 },
-        gain = G.rekindleGain(S),
+        all = G.fed(S),
+        ash = G.ashes(S),
+        now = this.burnNow(S),
         lit = Object.keys(S.choices).length,
         ready = G.hourReady(S),
         J = {
@@ -167,8 +203,25 @@
           smithy: ['The smithy', 'iron'],
           birds: ['The birds', 'marks'],
         };
-      p.innerHTML = `<div class="gain"><div><span>Band strength</span><b>+${pct(G.firePower(S) - 1)} <u>+${pct(G.firePower(next) - 1)}</u></b></div><div><span>Silver</span><b>+${pct(G.fireSilver(S) - 1)} <u>+${pct(G.fireSilver(next) - 1)}</u></b></div><div><span>Highest level</span><b>${G.cap(S)} <u>${G.cap(next)}</u></b></div><div><span>Hours out</span><b>${G.hoursOut(S)} <u>${G.hoursOut(next)}</u></b></div></div>
-      <button class="btn fire big" id="feed">Feed the fire ${ico('ember')} ${num(c)}</button>
+      /* starting over. Once it is the best thing they can do, it comes first */
+      const again = `<div class="box again ${now ? 'now' : ''}"><h3>Rekindling</h3>${
+        ash
+          ? `<p class="dim">${T.ashes.box}</p><div class="gain"><div><span>The fire</span><b>${nowNext(
+              'Level ' + S.fire,
+              ash.fire,
+            )}</b></div><div><span>Everyone</span><b>${
+              ash.up ? `${this.times(ash.power)} as strong` : 'as strong as now'
+            }</b></div><div data-back hidden></div><div data-ahead hidden></div></div><button class="btn big ${
+              now ? 'fire' : 'dark'
+            }" id="rek">Let it burn down ${ico('ember')} +${num(ash.got)}</button><p class="dim small">${
+              T.ashes.keep
+            } ${LF.fill(T.ashes.from, { place: stop(G.rekindleTo(S)) })}${
+              S.wall ? '' : ' ' + LF.fill(T.ashes.soon, { marker: LF.cairn(S.best).hall.marker })
+            }</p>`
+          : `<p class="dim">${LF.fill(T.ashes.none, { n: E.rekindle.from })}</p>`
+      }</div>`;
+      p.innerHTML = `${now ? again : ''}${this.fireGains(S, { ...S, fire: S.fire + 1 })}
+      <div class="row"><button class="btn fire big" id="feed">Feed the fire ${ico('ember')} ${num(c)}</button><button class="btn fire big" id="feedall" ${all.up > 1 ? '' : 'hidden'}>To level ${all.fire}</button></div>
       ${lit ? `<div class="box sun"><h3>The Wolf’s Hour</h3><p class="dim" id="hourtext"></p>${ready ? '<button class="btn big" id="dawn">Let the sun up</button>' : ''}</div>` : ''}
       ${
         S.people
@@ -195,15 +248,19 @@
               .join('')}</div>`
           : `<p class="dim">From cairn ${E.orders.from} you decide what the band does while you’re away.</p>`
       }</div>
-      <div class="box"><h3>Rekindling</h3><p class="dim">${gain ? `Let the fire burn down. Levels and silver are gone, and what’s left in the ashes feeds a stronger fire. The band sets out again from cairn ${G.rekindleTo(S)}. Heroes, gear, the longfire and your people stay.` : `From cairn ${E.rekindle.from} you can let the fire burn down and start the road again, stronger.`}</p>${gain ? `<button class="btn big" id="rek" style="margin-top:10px">Let it burn down ${ico('ember')} +${num(gain)}</button>` : ''}</div>`;
-      $('#feed').onclick = () => {
-        if (G.feed(S)) {
-          LF.audio.play('feed');
-          LF.app.changed();
-          this.flare = 1;
-          this.build();
-        }
+      ${now ? '' : again}`;
+      if (this.ahead(S)) this.road($('.again'), this.ahead(S));
+      const feed = many => {
+        let n = 0;
+        while (G.feed(S) && ++n && many);
+        if (!n) return;
+        LF.audio.play('feed');
+        LF.app.changed();
+        this.flare = 1;
+        this.build();
       };
+      $('#feed').onclick = () => feed(false);
+      $('#feedall').onclick = () => feed(true);
       for (const b of p.querySelectorAll('[data-o]'))
         b.onclick = () => {
           S.order = b.dataset.o;
@@ -236,7 +293,7 @@
           LF.sail.early(G.rekindleTo(S));
           this.confirm(
             'Let the fire burn down?',
-            `You keep the heroes, their verses, the gear, the longfire and your people. Levels and silver go, and you get ${num(gain)} embers.`,
+            `You keep the heroes, their verses, the gear, the longfire and your people. Levels and silver go, and you get ${num(ash.got)} embers.`,
             'Let it burn down',
             () => LF.app.rekindle(),
           );
@@ -439,6 +496,7 @@
   /* what moves while a panel is open */
   U.tick = {
     quick(S) {
+      const tight = this.crowded(S);
       for (const b of document.querySelectorAll('#strip .q[data-id]')) {
         const id = b.dataset.id;
         if (!S.heroes[id]) continue;
@@ -449,7 +507,7 @@
           cost = k?.n ? k.cost : G.costOf(S, id, want),
           full = room <= 0,
           off = full || cost > S.silver,
-          html = `${full ? 'Full' : short(cost)}`;
+          html = `${full ? 'Full' : short(cost, tight)}`;
         if (b.seen !== lv + html + off) {
           b.seen = lv + html + off;
           b.querySelector('i').textContent = lv;
@@ -504,9 +562,10 @@
           html = side
             ? this.temperCell(S, s, k)
             : S.kit[k]
-              ? `${ico(KIND[k])}<b>${lv}</b><small>${ico('iron')}${short(cost)}</small>`
-              : `<em>Boss at ${E.gear.kinds[k].boss}</em>`;
+              ? `${this.gear(S, s, k)}<b>${lv}</b><small>${ico('iron')}${short(cost)}</small>`
+              : this.gear(S, s, k);
         b.disabled = !S.kit[k] || (!side && S.iron < cost);
+        b.classList.toggle('none', !S.kit[k]);
         if (b.seen !== html) b.innerHTML = b.seen = html;
       }
     },

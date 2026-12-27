@@ -32,6 +32,7 @@ export default function load(files = FILES) {
   for (const f of files) {
     const p = path.join(root, 'src', f + '.js');
     if (fs.existsSync(p)) vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
+    if (f === 'build' && process.argv.includes('-full')) globalThis.LF.build.pace = 'full'; // as slow as in the stores
   }
   return globalThis.LF;
 }

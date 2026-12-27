@@ -73,6 +73,7 @@
         this.paid(G.takeSpoils(S));
         this.ask();
       }
+      if (S.ashes) U.later(() => U.ashes());
       // paid for, but the phone went out before it was handed over
       if (LF.services.shop.real)
         LF.services.shop
@@ -152,8 +153,7 @@
     hint: boss => T.bossHint?.[boss] || K.boss_hints[boss === 'barrowking' ? 'audun' : boss],
     /* after a Rekindling the band runs through the ground it knows */
     speed() {
-      const S = this.S;
-      return Math.min(3, (S.settings.speed || 1) * (S.runs > 0 && S.stage < S.best * 0.8 ? 2 : 1));
+      return G.speed(this.S);
     },
     toggleSpeed() {
       const s = this.S.settings;
@@ -435,9 +435,12 @@
       );
       if (out.kit) {
         const l = T.loot[out.kit];
-        U.toast(null, `<b>${l[0]}</b><br>${l[1]}`);
+        U.toast(null, `<b>${l[0]}</b><br>${l[1]}`, { gear: U.gear(this.S, 0, out.kit) });
       }
-      if (out.named?.name) U.toast(null, `<b>${out.named.name}</b><br>${out.named.line}`);
+      if (out.named?.name)
+        U.toast(null, `<b>${out.named.name}</b><br>${out.named.line}`, {
+          gear: U.gear(this.S, out.named.place, out.named.kind),
+        });
     },
     joined(id) {
       const h = H[id];
@@ -574,22 +577,28 @@
         was = S.runBest,
         got = G.rekindle(S);
       if (!got) return;
-      const line = LF.lines.rekindling[S.runs % LF.lines.rekindling.length];
       LF.services.track('rekindle', { got });
-      LF.saga.write(S, line, 'boss');
+      LF.saga.write(S, LF.lines.rekindling[S.runs % LF.lines.rekindling.length], 'boss');
       LF.audio.play('feed');
       LF.save.store(S);
-      const on = () => {
-        U.open('hall');
-        U.kraka(line, { now: true });
-        U.toast(null, `<b>${U.num(got)} embers in the ashes</b><br>Feed the fire before they set out.`);
-        this.enter(true);
-        this.changed();
-      };
+      const on = () => U.later(() => U.ashes());
+      this.ahead(); // the place they set out from
       this.phase = 'sail';
       U.getUp();
       U.open(null);
       if (!LF.sail.ashes(was, on)) on();
+    },
+    /* the fire is fed, and they leave the hall */
+    setOut() {
+      const S = this.S,
+        silver = S.silver,
+        lv = G.setOut(S);
+      LF.save.store(S);
+      this.enter(true);
+      this.changed();
+      U.bondKey = null;
+      U.build();
+      U.toast(null, LF.fill(T.ashes.trained, { silver: U.short(silver), lv }));
     },
     /* ---------- two people on the board have something to say to each other ---------- */
     banter() {
@@ -938,6 +947,7 @@
       U.open(null);
       this.paid(G.takeSpoils(this.S));
       this.ask();
+      if (this.S.ashes) U.later(() => U.ashes());
       LF.save.store(this.S);
     },
     wipe() {

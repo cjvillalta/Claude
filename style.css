@@ -328,6 +328,11 @@ svg {
   color: #3a1d22;
   font-weight: 700;
   font-size: 13px;
+  transition: opacity 0.2s;
+}
+/* a note lies in the same place */
+#hour.under {
+  opacity: 0;
 }
 #line {
   position: absolute;
@@ -341,6 +346,9 @@ svg {
   pointer-events: none;
   transition: bottom 0.24s ease-out;
   z-index: 5;
+}
+.drawn #line.tight {
+  bottom: calc(var(--dock) + 23px); /* above the drawer's handle */
 }
 #line button {
   pointer-events: auto;
@@ -552,10 +560,11 @@ svg {
   background: #b9853a;
   transform-origin: 0 0;
 }
-#wall .btn.go {
+#wall .btn.go,
+#wall .btn.lit {
   animation: call 1.4s infinite;
 }
-/* the hand that shows how somebody is carried to the board */
+/* the hand that shows how somebody is carried to their square */
 #finger {
   position: absolute;
   width: 0;
@@ -606,6 +615,9 @@ svg {
 }
 #title.show {
   animation: title 2.6s ease-out both;
+}
+.drawn #title {
+  top: 15%;
 }
 #title b {
   display: block;
@@ -981,6 +993,17 @@ svg {
 .q.poor em {
   background: rgba(26, 14, 32, 0.8);
   color: #cbbcb4;
+}
+/* a crowded row: no room for the arrow, and the light button says it as well */
+.many .q em {
+  font-size: 11.5px;
+}
+.many .q em svg {
+  display: none;
+}
+#strip.many {
+  gap: 4px;
+  padding-inline: 8px;
 }
 .q.lit {
   box-shadow:
@@ -1524,7 +1547,7 @@ p.small {
 .fh,
 .fr {
   display: grid;
-  grid-template-columns: 78px repeat(3, 1fr);
+  grid-template-columns: 78px repeat(3, minmax(0, 1fr));
   gap: 5px;
   align-items: stretch;
 }
@@ -1573,16 +1596,34 @@ p.small {
   column-gap: 4px;
   line-height: 1;
 }
-.fr button > svg {
-  font-size: 15px;
-  color: var(--ash);
+.fr button > .gear {
+  grid-row: 1 / 3;
+  font-size: 35px;
+  margin: 0 1px 0 -3px;
+}
+@media (max-width: 379px) {
+  .fr button > .gear {
+    font-size: 31px;
+    margin-left: -4px;
+  }
+}
+/* painted gear. --c and --r: which of the 8 across and 4 down */
+.gear {
+  flex: none;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  background: url(assets/gear.webp) calc(var(--c) * 100% / 7) calc(var(--r) * 100% / 3) / 800% 400% no-repeat;
+}
+.gear.bare {
+  filter: grayscale(0.8) brightness(0.6);
+  opacity: 0.7;
 }
 .fr button b {
   font-weight: 800;
   font-size: 16px;
 }
 .fr button small {
-  grid-column: 1 / 3;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -1594,11 +1635,17 @@ p.small {
 .fr button[disabled] small {
   color: #a08e9c;
 }
-.fr button em {
+/* a peg with nothing on it yet */
+.fr button.none {
+  background: none;
+  box-shadow: none;
+  border: 1px dashed rgba(235, 192, 110, 0.28);
+}
+.fr button.none > .gear {
   grid-column: 1 / 3;
-  font-style: normal;
-  font-size: 13px;
-  color: #9d8a9a;
+  margin: 0;
+  filter: brightness(0);
+  opacity: 0.42;
 }
 .fr button.named {
   box-shadow:
@@ -1616,9 +1663,54 @@ p.small {
   font-size: 15px;
   line-height: 1.15;
 }
-.named-row svg {
-  font-size: 22px;
-  color: var(--glow);
+.named-row .gear {
+  font-size: 46px;
+}
+
+/* the smithy: its painting carries the iron and the button */
+.hearth.smith {
+  aspect-ratio: 3.05;
+  margin-bottom: 10px;
+}
+.smith::after {
+  content: '';
+  position: absolute;
+  inset: 40% 0 0;
+  background: linear-gradient(transparent, rgba(24, 8, 28, 0.62));
+  pointer-events: none;
+}
+.smith .lv,
+.smith .btn {
+  z-index: 1;
+}
+.smith .lv span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.smith .lv svg {
+  font-size: 19px;
+}
+@media (max-height: 700px) {
+  .hearth.smith {
+    aspect-ratio: 3.8;
+  }
+}
+.smith .btn {
+  position: absolute;
+  right: 11px;
+  bottom: 10px;
+  min-height: 38px;
+  padding: 0 13px;
+  font-size: 16px;
+}
+.smith .btn::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+.hangs {
+  margin-top: 10px;
 }
 
 /* the hall */
@@ -1661,7 +1753,7 @@ p.small {
 }
 .gain {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 5px 14px;
   margin: 9px 0 10px;
   font-size: 15px;
@@ -1674,10 +1766,16 @@ p.small {
 }
 .gain b {
   font-weight: 700;
+  white-space: nowrap;
 }
 .gain u {
   text-decoration: none;
   color: var(--glow);
+}
+.gain u::before {
+  content: '›';
+  padding: 0 3px 0 1px;
+  color: var(--ash);
 }
 .orders {
   display: grid;
@@ -2558,6 +2656,16 @@ textarea {
 .large #rivergo small {
   font-size: 16px;
 }
+/* on the narrowest phones the smithy's table then has room for faces only */
+@media (max-width: 350px) {
+  .large .fh,
+  .large .fr {
+    grid-template-columns: 36px repeat(3, minmax(0, 1fr));
+  }
+  .large .fr .who b {
+    display: none;
+  }
+}
 
 @keyframes gain {
   0%,
@@ -2688,6 +2796,9 @@ textarea {
 .calm #cut.show {
   animation-duration: 3s !important;
 }
+.calm .purse em {
+  animation: none;
+}
 @media (prefers-reduced-motion: reduce) {
   #cut.show {
     animation-duration: 1.2s;
@@ -2697,6 +2808,119 @@ textarea {
   #drawer {
     height: 46vh;
   }
+}
+
+/* starting over: the dark hall, and what is fed to the fire */
+.ashes {
+  position: relative;
+  height: 100%;
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  background: #1b1024;
+}
+.ashes .hall {
+  position: absolute;
+  inset: 0;
+  background: url(assets/scenes/vaka.webp) 50% 30% / cover;
+}
+.ashes .hall canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ashes .said {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: calc(14px + var(--safe-t)) 14px 0;
+  padding: 8px 14px 9px 8px;
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: var(--line);
+}
+.ashes .said img {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  flex: none;
+}
+.ashes .said p {
+  font-size: 17px;
+  line-height: 1.2;
+}
+.ashes .panel {
+  position: relative;
+  padding: 74px 18px calc(18px + var(--safe-b));
+  text-align: center;
+  background: linear-gradient(transparent, rgba(16, 9, 24, 0.84) 40%, rgba(16, 9, 24, 0.94));
+}
+.ashes .panel small {
+  display: block;
+  font-size: 16px;
+  color: #ffd9b0;
+}
+.ashes .panel h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 44px;
+  line-height: 1.05;
+  color: #fff0d6;
+}
+.ashes .panel h2 svg {
+  font-size: 34px;
+}
+.ashes .panel p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 24px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.ashes .gain {
+  text-align: left;
+  margin: 10px 0 0;
+}
+.ashes .btn {
+  margin-top: 14px;
+}
+.ashes .btn.go {
+  animation: call 1.6s infinite;
+}
+#feed,
+#feedall {
+  width: auto;
+  flex: 1 1 auto;
+  padding: 3px 8px 5px;
+  white-space: nowrap;
+}
+.room > .again {
+  margin-top: 10px;
+}
+.again .gain {
+  grid-template-columns: 1fr;
+}
+.again.now {
+  box-shadow: inset 0 0 0 1px #ff9d4c;
+}
+#wall .ash {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+#wall .ash[hidden] {
+  display: none;
+}
+#wall .ash .btn {
+  width: 100%;
+  margin-top: 8px;
 }
 
 /* story scenes: two people stand in front of the road, and the one who speaks steps forward */
@@ -3104,6 +3328,12 @@ body.calm #tale {
   -webkit-mask-image: linear-gradient(270deg, #000 86%, transparent 99%);
   mask-image: linear-gradient(270deg, #000 86%, transparent 99%);
 }
+.toast .gear {
+  font-size: 66px;
+  margin: -9px -3px -9px 0;
+  filter: none;
+  opacity: 1;
+}
 @media (max-height: 700px) {
   .choice.fellsend {
     gap: 8px;
@@ -3227,13 +3457,13 @@ body.calm #tale {
 .temper .soup {
   box-shadow: inset 0 0 0 1.5px #f0b45c;
 }
-.temper .sea > svg {
+.temper .sea svg {
   color: #8fd6f4;
 }
-.temper .snow > svg {
+.temper .snow svg {
   color: #eaf4ff;
 }
-.temper .soup > svg {
+.temper .soup svg {
   color: #f6c176;
 }
 .temper .fr small {
@@ -3245,56 +3475,57 @@ body.calm #tale {
   display: flex;
   flex-wrap: wrap;
 }
-.temper .fr button > svg {
-  margin-top: 2px;
-}
 .temper .fr small {
   flex: 0 0 100%;
   text-align: center;
   line-height: 1;
 }
+/* a piece of gear in the smithy: the painting is 1170 by 504 of assets/scenes/smithy.webp, and the piece is on the anvil in it */
 .anvil {
   position: relative;
-  height: 168px;
-  display: grid;
-  place-items: center;
+  aspect-ratio: 2.32;
   overflow: hidden;
-  background:
-    radial-gradient(60% 90% at 50% 100%, rgba(255, 140, 60, 0.55), transparent 70%), linear-gradient(#241330, #3a1f38);
+  background: #1b1024 url(assets/scenes/smithy.webp) 50% 0 / cover;
   border-radius: 20px 20px 0 0;
-  --p: #cdbfae;
+  --p: transparent;
 }
-.anvil > svg {
-  font-size: 104px;
-  color: var(--p);
-  filter: drop-shadow(0 3px 0 #1a0f24) drop-shadow(0 0 1px #1a0f24);
-  transition: color 1.1s 0.15s;
+.anvil > .gear {
+  position: absolute;
+  left: 35.7%;
+  bottom: calc(25% - var(--air) * 0.65%);
+  width: 28%;
+  height: 65%;
+  rotate: var(--turn);
+  filter: drop-shadow(0 0 7px var(--p)) drop-shadow(0 0 2px var(--p));
+  transition: filter 1.1s 0.15s;
 }
 .anvil.sea {
-  --p: #8fd6f4;
+  --p: #6fd0ff;
 }
 .anvil.snow {
   --p: #f2f8ff;
 }
 .anvil.soup {
-  --p: #f6b860;
+  --p: #ffb84a;
 }
 .anvil::after {
   content: '';
   position: absolute;
-  left: 14%;
-  right: 14%;
-  bottom: -34px;
-  height: 58px;
-  border-radius: 40px 40px 0 0;
-  background: #17101f;
-  box-shadow: 0 -2px 0 rgba(255, 190, 110, 0.55);
+  inset: 0;
+  background: radial-gradient(46% 80% at 22% 62%, rgba(255, 140, 60, 0.4), transparent 72%);
+  animation: embers 2.3s ease-in-out infinite alternate;
+  pointer-events: none;
 }
-.anvil.hot > svg {
-  color: #ffd98a;
-  filter: drop-shadow(0 0 16px #ff7a2c) drop-shadow(0 0 34px #ff5a1c);
-  transition: color 0.35s;
+.anvil.hot > .gear {
+  filter: sepia(1) saturate(4) hue-rotate(-18deg) brightness(1.35) drop-shadow(0 0 12px #ff7a2c)
+    drop-shadow(0 0 26px #ff5a1c);
+  transition: filter 0.3s;
   animation: beat 0.25s 3;
+}
+@keyframes embers {
+  from {
+    opacity: 0.55;
+  }
 }
 .steam {
   position: absolute;

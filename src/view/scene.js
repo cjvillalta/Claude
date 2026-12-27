@@ -2004,12 +2004,14 @@
   };
   /* 1,234 stays exact; bigger numbers are shortened */
   const UNITS = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc'];
-  LF.short = n => {
+  /* large numbers the short way: 14.5K, 1.43M. brief: where there's hardly any room, 15K and 1.4M */
+  LF.short = (n, brief) => {
     n = Math.max(0, n);
-    if (n < 10000) return Math.round(n).toLocaleString('en-US');
+    if (n < (brief ? 1000 : 10000)) return Math.round(n).toLocaleString('en-US');
     const e = Math.min(UNITS.length - 1, Math.floor(Math.log10(n) / 3)),
-      v = n / 1000 ** e;
-    return (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : v.toFixed(0)) + UNITS[e];
+      v = n / 1000 ** e,
+      digits = (v < 10 ? 2 : v < 100 ? 1 : 0) - (brief ? 1 : 0);
+    return v.toFixed(Math.max(0, digits)) + UNITS[e];
   };
   LF.scene = Scene;
 })();

@@ -41,6 +41,7 @@
     wallLeft: 1,
     sameBoard: 0,
     wallBoard: '', // the cairn that beat us, how often, clears since, what it had left
+    ashes: 0, // the fire has burned down, and they haven't set out again yet: the level it had
     bosses: {},
     choices: {},
     owed: null,
@@ -336,6 +337,20 @@
     if (S.auto) S.board = G.arrange(S);
     G.seat(S);
   };
+  /* somebody takes a square. Whoever stood there gets theirs in return, or goes to the bench and leaves them the gear of that place. Returns who that was */
+  const take = (S, id, at) => {
+    const was = S.board[id],
+      other = Object.keys(S.board).find(o => o !== id && S.board[o] + '' === at + '');
+    if (other && was) S.board[other] = was;
+    else if (other) {
+      delete S.board[other];
+      S.seats[id] = S.seats[other];
+      delete S.seats[other];
+    }
+    S.board[id] = at;
+    G.seat(S);
+    return other;
+  };
   /* move a hero to a square (or to the bench with at = null). Two heroes on one square swap. Returns what happened. */
   G.place = (S, id, at) => {
     const was = S.board[id];
@@ -349,19 +364,10 @@
     const [c, r] = at;
     if (c < 0 || c > 2 || r < 0 || r > 4) return 'stay';
     if (G.atSea(S, id)) return 'sea';
-    const other = Object.keys(S.board).find(o => o !== id && S.board[o][0] === c && S.board[o][1] === r);
-    if (!was && !other && Object.keys(S.board).length >= G.places(S)) return 'full';
-    if (other) {
-      if (was) S.board[other] = was;
-      else {
-        delete S.board[other];
-        S.seats[id] = S.seats[other];
-        delete S.seats[other];
-      }
-    }
-    S.board[id] = [c, r];
+    const full = Object.keys(S.board).length >= G.places(S) && !Object.values(S.board).some(q => q + '' === at + '');
+    if (!was && full) return 'full';
+    const other = take(S, id, [c, r]);
     G.ashoreAgain(S, id);
-    G.seat(S);
     return other ? 'swap' : was ? 'move' : 'join';
   };
   G.boardKey = S =>
@@ -421,6 +427,28 @@
       else lose = m;
     }
     return win;
+  };
+  /* is there another line-up that wins that fight, just as strong as they are now? Every change that takes one move is tried: two trade places, somebody steps to a free square, somebody comes in from the bench.
+     About a hundred fights, one to every next(). The last value is the list of the changes that win, the safest first: { id, at, other }, other being whoever stood there */
+  G.ways = function* (S) {
+    const on = Object.keys(S.board),
+      bench = G.ashore(S).filter(id => !S.board[id]),
+      room = on.length < G.places(S),
+      won = [];
+    for (let c = 0; c < 3; c++)
+      for (let r = 0; r < 5; r++) {
+        const at = [c, r],
+          there = on.find(id => S.board[id] + '' === at + '');
+        for (const id of there || room ? [...on, ...bench] : on) {
+          if (id === there || (S.board[id] && there && on.indexOf(id) > on.indexOf(there))) continue; // a trade counts once
+          const T = { ...S, stage: S.wall, board: { ...S.board }, seats: { ...S.seats } },
+            other = take(T, id, at),
+            rep = G.battle(T).finish();
+          if (rep.win) won.push({ id, at, other, left: rep.bandLeft });
+          yield;
+        }
+      }
+    return won.sort((a, b) => b.left - a.left);
   };
   /* book the result of a fight. returns what changed, for the screen and the saga */
   G.settleFight = (S, rep, away) => {
@@ -593,6 +621,12 @@
     S.fire++;
     return true;
   };
+  /* if all the embers went into it: the level it gets to, how many levels that is, and how many times as strong it makes everyone */
+  G.fed = (S, embers = S.embers) => {
+    const T = { embers, fire: S.fire };
+    while (G.feed(T));
+    return { fire: T.fire, up: T.fire - S.fire, power: G.firePower(T) / G.firePower(S) };
+  };
 
   /* ---------- verses, marks and feathers ---------- */
   /* one more verse about a hero: a new face at the door, a step towards the next star, or marks when there is nothing left to add */
@@ -660,6 +694,67 @@
   /* ---------- starting again, and what to do with a hall ---------- */
   G.rekindleGain = S => (S.runBest >= E.rekindle.from ? E.rekindle.embers(S.runBest) : 0);
   G.rekindleTo = S => Math.max(1, Math.floor(S.best * E.rekindle.startAt));
+  /* what it would bring: the embers, and what they'd make of the fire */
+  G.ashes = S => {
+    const got = G.rekindleGain(S);
+    return got ? { got, ...G.fed(S, S.embers + got) } : null;
+  };
+  /* how far they get in so many seconds, if the player raises them whenever there's silver and sends them as soon as they'd win. fire: they let it burn down first, and walk the whole way again.
+     It is fought on a copy, one fight at a time. The last value says at which stop they stand by then, and after how many seconds they are past the one where they are stuck. They don't go past the end of a hall */
+  G.reach = function* (S, seconds, fire = false) {
+    const T = JSON.parse(JSON.stringify(S));
+    if (fire) G.rekindle(T);
+    while (G.feed(T));
+    if (fire) G.setOut(T);
+    let s = 0,
+      past = 0,
+      known = '',
+      asked = '',
+      rep;
+    while (s < seconds && !G.unanswered(T)) {
+      const n = T.stage,
+        fast = G.speed(T),
+        shape = G.shape(T);
+      if (shape + n !== known) {
+        known = shape + n;
+        rep = G.battle(T).finish();
+        yield;
+      }
+      G.settleFight(T, rep);
+      s += G.lasts(rep, n, T.stage > n, fast);
+      if (!past && T.stage > S.wall) past = s;
+      while (G.feed(T));
+      G.raiseAll(T);
+      if (!T.wall) continue;
+      if (n < T.wall) T.stage = n;
+      const now = G.shape(T) + T.wall;
+      if (now === asked) continue;
+      asked = now;
+      if (G.wouldWin(T)) G.challenge(T);
+      yield;
+    }
+    return { at: T.wall || T.stage, past };
+  };
+  /* how many seconds go by from one fight to the next. on: they won, and sail to the next stop */
+  G.lasts = (rep, n, on, fast) => {
+    const { march, pause, trip, bossTrip } = E.timing;
+    return on
+      ? (rep.seconds + 0.6 * march) / fast + (LF.cairn(n).boss ? bossTrip : trip) / Math.min(2, fast)
+      : (rep.seconds + march + pause) / fast;
+  };
+  /* how fast everything goes: the player's own setting, and twice that on ground they know well from before the fire burned down */
+  G.speed = S => Math.min(3, (S.settings.speed || 1) * (S.runs > 0 && S.stage < S.best * 0.8 ? 2 : 1));
+  /* beaten, and something in the ashes: then it's worth counting what starting over would bring */
+  G.mayBurn = S => !!S.wall && S.tries > 0 && (G.ashes(S)?.up || 0) > 0;
+  /* both ways, one fight at a time: after how many seconds they are back, and how many stops further that gets them after a while (E.rekindle.ahead) than going on as they are.
+     worth: it gets them further, and whoever beat them doesn't fall in a minute anyway. A player who starts over whenever this says so gets on faster than with any other rule we tried (tools/pace.mjs) */
+  G.ahead = function* (S) {
+    const { ahead, worth, wait } = E.rekindle,
+      fire = yield* G.reach(S, ahead, true),
+      like = yield* G.reach(S, ahead),
+      further = fire.at - like.at;
+    return { back: fire.past, further, worth: fire.past > 0 && further >= worth && (!like.past || like.past > wait) };
+  };
   G.rekindle = S => {
     const got = G.rekindleGain(S);
     if (!got) return 0;
@@ -674,8 +769,27 @@
     S.sameBoard = 0;
     for (const id in S.heroes) S.heroes[id].lv = 1;
     S.silver = G.payOf(S, E.rekindle.hours).silver * (LF.build.pace === 'fast' ? 3 : 1);
+    S.ashes = S.fire;
     G.autoBoard(S);
     return got;
+  };
+  /* they leave the hall. The silver goes into them first, so nobody walks out of the door as a beginner. Unless the player has placed them, those go who'd get furthest where the road ended, with as many levels as the silver buys. Returns the level they leave with */
+  G.setOut = S => {
+    S.ashes = 0;
+    if (S.auto) {
+      const own = G.owned(S),
+        n = Math.min(own.length, G.places(S));
+      let lv = 1;
+      for (let c = 0; lv < G.cap(S) && (c += n * G.levelCost(lv)) <= S.silver; lv++);
+      S.board = G.arrange({
+        ...S,
+        stage: S.best,
+        heroes: Object.fromEntries(own.map(id => [id, { ...S.heroes[id], lv }])),
+      });
+      G.seat(S);
+    }
+    G.raiseAll(S);
+    return Math.min(...Object.keys(S.board).map(id => S.heroes[id].lv));
   };
   /* the hall that has been won and still waits for its answer, Raid or Settle. Nobody walks on without one */
   G.unanswered = S => LF.halls.find((h, i) => S.bosses[i * 50 + 50] && !S.choices[h.id])?.id;
@@ -759,6 +873,11 @@
    The band really plays on with the board it was left, until something stops it. Then the hours are paid by the furthest cairn. */
   G.away = (S, ms, now = Date.now()) => {
     if (!(ms >= 60e3)) return null;
+    if (S.ashes) {
+      // the fire had burned down when the phone went dark: they've fed it and left without waiting for the player
+      while (G.feed(S));
+      G.setOut(S);
+    }
     const real = ms / HOUR,
       hours = Math.min(real, G.hoursOut(S));
     const from = S.stage,

@@ -236,6 +236,63 @@ check(
 await page.reload();
 await wait(1500);
 
+/* ---------- the fire has burned down, and they wait in the hall ---------- */
+await begin(60, 40);
+const burn = async () => {
+    await see(() => {
+      const S = LF.app.S;
+      Object.assign(S, { fire: 4, embers: 300, runBest: S.best });
+      LF.app.rekindle();
+    });
+    for (let i = 0; i < 60 && !(await hall()); i++) await wait(200);
+  },
+  hall = () => see(() => !!document.querySelector('.ashes') && !document.querySelector('#sheet').hidden),
+  fed = async () => {
+    for (let i = 0; i < 40 && !(await see(() => !!document.querySelector('.ashes .btn.go'))); i++) await wait(150);
+  };
+await burn();
+check('started over: they stand at the burned down fire', await hall());
+const still = await see(() => [LF.app.S.stage, LF.app.S.tally.clears, LF.app.S.fire].join());
+await wait(2500);
+await see(() => LF.ui.back());
+check(
+  'and nobody sets out before the player says so',
+  (await hall()) && still === (await see(() => [LF.app.S.stage, LF.app.S.tally.clears, LF.app.S.fire].join())),
+);
+await again();
+check('closed before the fire is fed: it is still there', await hall());
+await page.click('.ashes .btn');
+await wait(150);
+await again();
+check('closed in the middle of feeding it: still there', await hall(), await see(() => LF.app.S.fire));
+await dark(1 / 120);
+check('dark for half a minute: still there', await hall());
+if (!(await see(() => !!document.querySelector('.ashes .btn.go')))) await page.click('.ashes .btn');
+await fed();
+check('everything is in the fire', await see(() => LF.app.S.embers < LF.game.fireCost(LF.app.S)));
+await again();
+check('closed after that: only the door is left', await see(() => !!document.querySelector('.ashes .btn.go')));
+await page.click('.ashes .btn');
+check('they set out', (await goesOn()) && !(await hall()) && (await see(() => LF.app.S.ashes === 0)));
+check(
+  'and nobody as a beginner',
+  await see(() => Object.keys(LF.app.S.board).every(id => LF.app.S.heroes[id].lv > 10)),
+);
+await again();
+check('nor does the hall come back', !(await hall()));
+await see(() => (LF.app.S.best = LF.app.S.runBest = 60));
+await burn();
+const from = await see(() => LF.app.S.stage);
+await dark(8);
+check(
+  'a night with the fire burned down: they have fed it and gone',
+  (await told()) && (await see(from => LF.app.S.ashes === 0 && LF.app.S.stage > from, from)),
+  await see(() => [LF.app.S.ashes, LF.app.S.stage]),
+);
+await take();
+await tap();
+check('and they go on', await goesOn(), await see(() => LF.app.phase));
+
 /* ---------- a night's pay ---------- */
 await begin(20, 12);
 const before = await purse();

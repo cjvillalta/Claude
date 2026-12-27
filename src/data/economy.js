@@ -9,6 +9,8 @@ const PACE =
         raid: { hours: 72 },
         settle: { hours: 6, people: 12 },
         tide: 6,
+        ahead: 4 * 3600,
+        worth: 1,
       }
     : {
         rekindleFrom: 50,
@@ -19,10 +21,12 @@ const PACE =
         raid: { minutes: 5, embers: 40, iron: 600, marks: 40 },
         settle: { minutes: 0.5, embers: 10, iron: 60, marks: 5, people: 12 },
         tide: 0.1,
+        ahead: 15 * 60,
+        worth: 2,
       };
 LF.economy = {
   level: { growth: 1.05, every: 10, jump: 1.3, cost: 8, costGrowth: 1.08, bendAt: 12, bend: 2.6 },
-  timing: { march: 2.4, pause: 0.9, limit: 30, clear: 10 },
+  timing: { march: 2.4, pause: 0.9, limit: 30, clear: 10, trip: 4.1, bossTrip: 7.1 }, // seconds. trip: from one win, over the map, to the next march
   // bosses, from Fenrir on: how much harder their side hits every second (hall: the last boss of a hall). From cairn 101 half of every blow
   // reaches whoever stands right beside the hero it hits, from 151 all of it
   anger: { from: 50, each: 1.1, hall: 1.08, half: 101, full: 151 },
@@ -39,7 +43,18 @@ LF.economy = {
   },
   boss: { embers: 5, iron: 160, feathers: 1 },
   hallBoss: { embers: 15, iron: 600, feathers: 3 }, // the first time each falls; iron grows 1% a cairn
-  rekindle: { from: PACE.rekindleFrom, embers: PACE.rekindle, startAt: 0.5, hours: 2, silver: 3 }, // begins at half your best; silver counts three times up to the old best
+  /* begins at half your best; silver counts three times up to the old best */
+  rekindle: {
+    from: PACE.rekindleFrom,
+    embers: PACE.rekindle,
+    startAt: 0.5,
+    hours: 2,
+    silver: 3,
+    // Kraka looks so many seconds ahead, and advises it if that gets them so many stops further, and whoever beat them wouldn't fall in so many seconds anyway
+    ahead: PACE.ahead,
+    worth: PACE.worth,
+    wait: 120,
+  },
   orders: {
     from: 20,
     guard: { silver: 1, iron: 0.5, marks: 0.5 },

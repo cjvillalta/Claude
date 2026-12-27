@@ -108,6 +108,7 @@
     way: '',
     drop: 0, // way: 'home' and 'ashes' are the two trips that don't lead to the next stop
     stay: false,
+    over: [], // what lies over the map at the bottom
     held: null, // stay: the boat waits for the player's word. held: where it waits while they look along the river
     init() {
       for (const r of Object.values(LF.routes)) for (const m of r.marks) m.x = clamp(m.x, m.w / 2, MAP - m.w / 2);
@@ -331,12 +332,24 @@
       if (b.dataset.to === key) return;
       b.dataset.to = key;
       b.hidden = !on;
-      this.word = null;
       $('#sail').classList.toggle('waits', on);
-      if (!on) return;
+      if (!on) {
+        this.cover();
+        return;
+      }
       const boss = !this.then && n % 10 === 0 && LF.foes[LF.cairn(this.base + n).place.boss].name;
       b.innerHTML = `<span>Sail to <b>${this.then ? LF.cairn(this.then).hall.name : LF.stops[this.hall][n].name}</b></span>${boss ? `<small>${boss} ${/ and /.test(boss) ? 'are' : 'is'} waiting</small>` : ''}`;
-      this.word = { x: b.offsetLeft + b.offsetWidth / 2, w: b.offsetWidth, y: b.offsetTop };
+      this.cover();
+    },
+    /* what lies over the map at the bottom: the button and what somebody says. No name is written half under them */
+    cover() {
+      const n = $('#rivernote');
+      this.over = [
+        [$('#rivergo'), 0, 0],
+        [n.firstElementChild, n.offsetLeft, n.offsetTop],
+      ]
+        .filter(([q]) => q?.offsetWidth)
+        .map(([q, x, y]) => ({ x: x + q.offsetLeft + q.offsetWidth / 2, w: q.offsetWidth, y: y + q.offsetTop }));
     },
     /* a hall's last fire is lit: a wave goes over the whole map and leaves the next one behind it, with nothing lit yet */
     turn() {
@@ -878,6 +891,7 @@
       if (n.dataset.was === html) return;
       n.dataset.was = html;
       n.innerHTML = html ? `<div>${html}</div>` : '';
+      this.cover();
     },
 
     /* ---------- drawing ---------- */
@@ -1500,10 +1514,9 @@
             dy = Math.abs(y + tall / 2 - me.y + 50) - tall / 2 - 100;
           a *= clamp(Math.max(dx, dy) / (12 * u) + 0.5, 0, 1);
         }
-        if (this.word && !here) {
-          // nothing is written half under the button
-          const dx = Math.abs((x - this.x) * this.z + this.w / 2 - this.word.x) - (q.wide + this.word.w) / 2,
-            dy = this.word.y - this.ay - (y + tall + size * 0.26 - this.y) * this.z;
+        for (const b of here ? [] : this.over) {
+          const dx = Math.abs((x - this.x) * this.z + this.w / 2 - b.x) - (q.wide + b.w) / 2,
+            dy = b.y - this.ay - (y + tall + size * 0.26 - this.y) * this.z;
           a *= clamp(1 + Math.max(dx, dy) / 8, 0, 1);
         }
         if (a <= 0) continue;

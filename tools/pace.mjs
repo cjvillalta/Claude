@@ -1,5 +1,6 @@
 /* plays the game like an attentive player, without a screen, and prints how long each boss took.
-   node tools/pace.mjs [minutes] [-v every fight] [-gear leave gear out] [-draw leave draws out] [-settle] [-full pace of the stores] */
+   They start over whenever Kraka would tell them to. The clock counts the trips over the map too, but nobody who stops to look.
+   node tools/pace.mjs [minutes] [-v every fight] [-gear leave gear out] [-draw leave draws out] [-settle] [-stay never start over] [-full pace of the stores] */
 import load from './load.mjs';
 const LF = load(),
   G = LF.game,
@@ -17,7 +18,20 @@ let clock = 0,
   lost = 0,
   run = 1,
   fires = 0;
-const seen = {},
+/* as Kraka counts it. Asked again only when something about the band has changed */
+let asked = '';
+const worth = () => {
+  const key = S.wall + G.shape(S);
+  if (has('-stay') || !G.mayBurn(S) || key === asked) return false;
+  asked = key;
+  const count = G.ahead(S);
+  for (;;) {
+    const { done, value } = count.next();
+    if (done) return value.worth;
+  }
+};
+const tens = [], // the minute every tenth stop fell
+  seen = {},
   lens = {},
   walls = {};
 while (clock < mins * 60) {
@@ -31,10 +45,11 @@ while (clock < mins * 60) {
       G.autoBoard(S);
     }
   const n = S.stage,
+    fast = G.speed(S),
     rep = G.battle(S).finish(),
     out = G.settleFight(S, rep),
     k = out.boss ? 'boss' : 'normal';
-  clock += rep.seconds + E.timing.march + E.timing.pause;
+  clock += G.lasts(rep, n, S.stage > n, fast);
   (lens[k] ??= []).push(rep.seconds);
   if (!rep.win) {
     lost++;
@@ -72,7 +87,8 @@ while (clock < mins * 60) {
     const c = G.choose(S, out.choice, has('-settle') ? 'settle' : 'raid');
     console.log('   chose', JSON.stringify(c));
   }
-  if (S.runBest >= E.rekindle.from && S.wall && S.tries >= 4) {
+  if (out.first && n % 10 === 0) tens.push(`${n}: ${Math.round(clock / 60)}`);
+  if (worth()) {
     const at = S.runBest,
       got = G.rekindle(S);
     console.log(
@@ -102,6 +118,7 @@ console.log(
   S.draws,
 );
 console.log('walls', JSON.stringify(walls));
+console.log('minutes', tens.join(', '));
 console.log(
   'heroes',
   Object.entries(S.heroes)

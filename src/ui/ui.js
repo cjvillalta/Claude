@@ -16,7 +16,7 @@
   const ico = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`,
     pct = v => Math.round(v * 100) + '%',
     num = LF.saga.number,
-    short = n => LF.short(n);
+    short = (n, brief) => LF.short(n, brief);
   const card = id => `assets/cards/${id}.webp`,
     face = id => `assets/faces/${id}.webp`,
     colours = id => `--c1:${H[id].field[0]};--c2:${H[id].field[1]}`;
@@ -44,6 +44,8 @@
     tab: null,
     step: 1,
     look: false,
+    behind: false, // they are earning, a stop or more behind whoever beat them
+    every: 0,
     cards: new Map(),
     notes: [],
     $,
@@ -162,7 +164,12 @@
     refresh() {
       const S = LF.app.S,
         A = LF.app,
-        n = this.down ? this.down.n : S.stage, // beaten, they are still where they were beaten
+        // until the boat leaves, the line at the top stays with the fight that has just been won. Beaten, they are still where they were beaten
+        won =
+          !this.down &&
+          S.stage === A.beat + 1 &&
+          (A.phase === 'won' || A.phase === 'choice' || (A.phase === 'sail' && !!(LF.sail.stay || LF.sail.held))),
+        n = this.down ? this.down.n : won ? A.beat : S.stage,
         C = LF.cairn(n);
       $('#silver').textContent = short(this.shown ?? S.silver);
       $('#embers').textContent = short(S.embers);
@@ -190,12 +197,15 @@
       [...$('#road').children].forEach((i, k) => {
         const m = n - C.step + k;
         i.className =
-          (k < C.step ? 'done ' : k === C.step ? 'now ' : '') + (k === 9 ? 'boss ' : '') + (m === S.wall ? 'wall' : '');
+          (k < C.step + won ? 'done ' : k === C.step ? 'now ' : '') +
+          (k === 9 ? 'boss ' : '') +
+          (m === S.wall ? 'wall' : '');
       });
       this.tabs();
       for (const b of document.querySelectorAll('#tabs [data-tab]'))
         b.querySelector('em').hidden = b.dataset.tab === this.tab || !TABS[b.dataset.tab].mark(S);
       const back = S.wall && S.stage !== S.wall && !A.placing && !A.atGate && !this.down;
+      this.behind = !!back;
       $('#retry').hidden = !back;
       $('#line').classList.toggle('tight', !!back);
       if (back) {
@@ -206,7 +216,7 @@
       $('#hud').classList.toggle('placing', A.placing);
       $('#speed').textContent = A.speed() + '×';
       $('#speed').hidden = A.placing || S.best < E.doubleFrom - 1;
-      $('#acts').classList.toggle('call', S.tries > 1 && !A.placing && !$('#retry').classList.contains('ready'));
+      $('#acts').classList.toggle('call', !!back && this.found);
       const left = G.hourLeft(S);
       $('#hour').hidden = !left;
       if (left) $('#hour').textContent = `Wolf’s Hour, ${Math.ceil(left / 60e3)} min`;
@@ -258,15 +268,25 @@
               break;
             }
     },
-    /* what a win brought is said under the purse, and the purse counts up while the silver comes in. Spent silver is gone at once */
+    /* what a win brought is said under the purse, and the purse counts up while the silver comes in. Spent silver is gone at once.
+       A note hangs in the same place, so while there is one the purse only counts */
     gain(n) {
       const p = $('.purse span');
       p.querySelector('em')?.remove();
       if (n < 1) return;
-      const em = el(`<em>+${short(n)}</em>`);
-      em.onanimationend = () => em.remove();
-      p.append(em);
       this.late = LF.scene.calm ? 0 : 0.5;
+      if (this.noting) return;
+      const em = el(`<em>+${short(n)}</em>`);
+      p.append(em);
+      this.hour();
+      setTimeout(() => {
+        em.remove();
+        this.hour();
+      }, 1900);
+    },
+    /* the Wolf's Hour hangs where notes and the silver from a win come, and makes way for both */
+    hour() {
+      $('#hour').classList.toggle('under', this.noting || !!$('.purse em'));
     },
     count(S, dt) {
       const was = this.shown ?? S.silver,
@@ -276,24 +296,25 @@
       const word = short(this.shown);
       if (word !== this.purse) $('#silver').textContent = this.purse = word;
     },
-    /* a hand that shows how somebody is carried from the bench to the board. It goes as soon as the player's own hand does it */
-    finger(on) {
+    /* a hand that shows how somebody is carried to a square, from the bench or from where they stand. It goes as soon as the player's own hand does it */
+    finger(id, at) {
       const f = $('#finger'),
-        t = on && $('#strip .token');
-      if (!t || (f.hidden && this.fingerIn > 0)) {
+        from = LF.app.S.board[id],
+        t = !from && $(`#strip .token[data-id=${id}]`);
+      if (!from && !t) {
         f.hidden = true;
         return;
       }
       const b = $('#stage').getBoundingClientRect(),
-        q = t.getBoundingClientRect(),
-        R = LF.road,
-        [x, y] = LF.scene.toScreen(R.xAt(0, 2.4), R.yAt(2.4)),
-        go = `${Math.round(x - (q.x - b.x + q.width / 2))}px ${Math.round(y - (q.y - b.y + q.height / 2))}px`;
-      f.style.left = q.x - b.x + q.width / 2 + 'px';
-      f.style.top = q.y - b.y + q.height / 2 + 'px';
-      f.style.setProperty('--go', go);
+        q = t && t.getBoundingClientRect(),
+        square = ([c, r]) => LF.scene.toScreen(LF.road.xAt(r - 2, c + 0.4), LF.road.yAt(c + 0.4)),
+        [x0, y0] = t ? [q.x - b.x + q.width / 2, q.y - b.y + q.height / 2] : square(from),
+        [x, y] = square(at);
+      f.style.left = x0 + 'px';
+      f.style.top = y0 + 'px';
+      f.style.setProperty('--go', `${Math.round(x - x0)}px ${Math.round(y - y0)}px`);
       if (!f.hidden) return;
-      f.innerHTML = `<i style="${t.getAttribute('style')};background-image:url(${face(t.dataset.id)})"></i>${ico('hand')}`;
+      f.innerHTML = `<i style="${colours(id)};background-image:url(${face(id)})"></i>${ico('hand')}`;
       f.hidden = false;
     },
     /* every frame */
@@ -338,10 +359,16 @@
       }
       this.drawHearth(t, dt);
       this.count(A.S, dt);
-      // the very first piece: after a while of nothing, a hand shows the way
-      const first = A.placing && !A.S.tally.clears && !Object.keys(A.S.board).length && !LF.tale.on;
-      this.fingerIn = first && !A.picked && !LF.scene.drag ? (this.fingerIn ?? 2.2) - dt : 2.2;
-      if (first || !$('#finger').hidden) this.finger(first && this.fingerIn <= 0);
+      // the very first piece: after a while of nothing, a hand shows the way. And so it does when the card has named the one move that wins
+      const first = A.placing && !A.S.tally.clears && !Object.keys(A.S.board).length && $('#strip .token')?.dataset.id,
+        way = A.placing && this.way?.key === G.boardKey(A.S) && this.way,
+        point = (first || way) && !LF.tale.on && !A.picked && !LF.scene.drag;
+      this.fingerIn = point ? (this.fingerIn ?? 2.2) - dt : way ? 1.2 : 2.2;
+      if (point && this.fingerIn <= 0) first ? this.finger(first, [2, 2]) : this.finger(way.id, way.at);
+      else $('#finger').hidden = true;
+      this.every = (this.every + 1) % 4;
+      if (this.hunt && this.behind && !this.every) this.search(A.S);
+      this.countOn();
       if ((this.clock = (this.clock || 0) + dt) > 0.2) {
         this.clock = 0;
         this.refresh();
@@ -353,7 +380,7 @@
     toast(id, html, o = {}) {
       if (o.now) this.notes.length = 0;
       if (this.notes.length > 5) this.notes.splice(0, this.notes.length - 5);
-      this.notes.push({ id, html });
+      this.notes.push({ id, html, gear: o.gear });
       if (!this.noting || o.now) this.nextNote();
     },
     kraka(html, o) {
@@ -363,6 +390,7 @@
       clearTimeout(this.noteOut);
       if (LF.tale?.on) {
         this.noting = false;
+        this.hour();
         $('#note').innerHTML = '';
         return;
       }
@@ -370,10 +398,12 @@
         box = $('#note');
       box.innerHTML = '';
       this.noting = !!q;
+      this.hour();
       if (!q) return;
+      $('.purse em')?.remove();
       const words = q.html.replace(/<[^>]+>/g, '').length,
         ms = Math.max(1700, Math.min(5200, 1300 + words * 42)) * (this.notes.length > 2 ? 0.7 : 1);
-      const pic = q.id ? `<img src="${face(q.id)}" alt="">` : '';
+      const pic = q.gear || (q.id ? `<img src="${face(q.id)}" alt="">` : '');
       const t = el(
         `<div class="toast ${pic ? '' : 'plain'}" style="animation-duration:${ms}ms">${pic}<span>${q.html}</span></div>`,
       );
