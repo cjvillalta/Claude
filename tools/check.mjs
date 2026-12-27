@@ -96,15 +96,20 @@ for (const id of LF.heroOrder) {
     file(`assets/scenes/walk-${id}.webp`, id);
   }
 }
+const speak = new Set([...Object.keys(LF.heroes), 'fenrir_free']); // he looks different once: CHANGED in ui/tale.js
 for (const hall in LF.scenes)
   for (const s of LF.scenes[hall]) {
     if (!s.lines?.length) bad('empty scene', s.id);
     for (const [who] of s.lines) {
       const id = LF.faces[who.toLowerCase()] || who.toLowerCase();
+      speak.add(id);
       if (who !== '*' && who !== '{teller}' && !LF.people.includes(id)) todo('scene', s.id, 'has no portrait of', who);
     }
   }
-for (const id of LF.people) file(`assets/people/${id}.webp`, id);
+for (const id of LF.people) {
+  file(`assets/people/${id}.webp`, id);
+  if (!speak.has(id)) bad('nobody in the story has this portrait', id);
+}
 /* what Kraka tells after some hours away, from every stage, whoever fell there and however it went. Nothing in it may stop the game or leave a word open */
 {
   const G = LF.game,

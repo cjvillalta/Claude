@@ -639,8 +639,8 @@ svg {
 }
 #title {
   position: absolute;
-  left: 0;
-  right: 0;
+  left: 10px;
+  right: 10px;
   top: 34%;
   text-align: center;
   pointer-events: none;
@@ -677,7 +677,7 @@ svg {
   animation: foe 2.1s ease-out both;
 }
 #title.foe b {
-  font-size: min(58px, 14vw);
+  font-size: min(56px, 12.8vw);
   color: #ffe2bf;
   -webkit-text-stroke-color: #5c1322;
   text-shadow:

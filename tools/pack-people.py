@@ -10,6 +10,7 @@ from PIL import Image, ImageFilter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FROM = ['/mnt/project-files/art/people', '/home/user/art2/cut']
 DONE = '/mnt/project-files/art/people/finished'
+NOBODY = {'drowned', 'jotunn'}  # they have a picture, but nobody in the story speaks with it
 OUT = f'{ROOT}/assets/people'
 W, H = 620, 853
 os.makedirs(OUT, exist_ok=True)
@@ -42,7 +43,7 @@ def grade(im):
     return Image.fromarray(a)
 
 
-for i in sys.argv[1:] or sorted({*got, *done}):
+for i in sys.argv[1:] or sorted({*got, *done} - NOBODY):
     if i in done:
         shutil.copyfile(done[i], f'{OUT}/{i}.webp')
         print(i, 'copied', os.path.getsize(done[i]) // 1024, 'KB')

@@ -103,7 +103,7 @@
       };
     },
 
-    /* what an empty place in a paper looks like until cisco fills it in */
+    /* what an empty place in a paper looks like until it is filled in */
     paper(id, back) {
       const P = LF.papers[id],
         M = LF.maker,

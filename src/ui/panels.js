@@ -230,7 +230,7 @@
           : `<p class="dim">${LF.fill(T.ashes.none, { stop: stop(E.rekindle.from), hall: LF.cairn(E.rekindle.from).hall.name })}</p>`
       }</div>`;
       p.innerHTML = `${now ? again : ''}${this.fireGains(S, { ...S, fire: S.fire + 1 })}
-      <div class="row"><button class="btn fire big" id="feed">Feed the fire ${ico('ember')} ${num(c)}</button><button class="btn fire big" id="feedall" ${all.up > 1 ? '' : 'hidden'}>To level ${all.fire}</button></div>
+      <div class="row"><button class="btn fire big" id="feed">Feed the fire ${ico('ember')} ${short(c)}</button><button class="btn fire big" id="feedall" ${all.up > 1 ? '' : 'hidden'}>To level ${all.fire}</button></div>
       ${lit ? `<div class="box sun"><h3>The Wolf’s Hour</h3><p class="dim" id="hourtext"></p>${ready ? '<button class="btn big" id="dawn">Let the sun up</button>' : ''}</div>` : ''}
       ${
         S.people

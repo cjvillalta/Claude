@@ -294,6 +294,7 @@
     },
     /* a boss has fallen, and nobody has been paid yet: the purse and the embers stay as they are until it comes flying */
     wait(embers) {
+      $('#cut').classList.remove('show');
       this.late = 9;
       this.owed = embers;
     },
