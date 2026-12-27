@@ -38,9 +38,11 @@ jobs:
         if: env.KEY == ''
         run: |
           cd android && ./gradlew assembleDebug assembleRelease
-      - name: Let the simulated phone use the machine's speed
+      - name: Make room for a simulated phone and let it use the machine's speed
         if: env.KEY == ''
         run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc # tools on GitHub's machine that this build doesn't use
+          df -h /
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Open it on a simulated phone
@@ -51,6 +53,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          disk-size: 4096M
+          emulator-boot-timeout: 240
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: phone/android/try.sh
       - name: Leave out the version that was only made for the try, because without a key it can't be installed
@@ -70,7 +74,7 @@ jobs:
             android/app/build/outputs/bundle/**/*.aab
             android/app/build/outputs/apk/**/*.apk
       - name: Pictures of the try
-        if: always() && env.KEY == ''
+        if: always() && env.KEY == '' && hashFiles('pictures/*.png') != ''
         run: |
           sudo apt-get install -y imagemagick >/dev/null
           for f in pictures/*.png; do echo "PICTURE $f"; convert "$f" -resize 540x -quality 70 jpg:- | base64 -w 0; echo; done
