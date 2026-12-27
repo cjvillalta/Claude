@@ -9,6 +9,8 @@ tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 "$tools/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android /tmp/store.apk
 mkdir -p "$GITHUB_WORKSPACE/pictures"
 bad=0
+adb() { timeout 90 "$ANDROID_HOME/platform-tools/adb" "$@"; } # a simulated phone that dies would otherwise be waited for all day
+adb shell wm size 720x1600 && adb shell wm density 280 # the same shape as the real one, with fewer dots to work out without a graphics card
 for try in "debug debug/app-debug.apk" "store /tmp/store.apk"; do
   read -r name file <<<"$try"
   id=$("$tools/aapt2" dump packagename "$file")
@@ -19,10 +21,11 @@ for try in "debug debug/app-debug.apk" "store /tmp/store.apk"; do
   adb logcat -c
   adb shell am start -W -n "$id/.MainActivity"
   sleep 25
-  adb exec-out screencap -p >"$GITHUB_WORKSPACE/pictures/$name.png"
   adb logcat -d >/tmp/log.txt
   grep -E "FATAL EXCEPTION|AndroidRuntime|Capacitor|chromium" /tmp/log.txt | tail -60 || true
+  adb shell dumpsys meminfo "$id" | grep -E "TOTAL PSS|Native Heap:|Graphics:" || true
   if ! adb shell pidof "$id" >/dev/null; then echo "::error::$name: the game closed by itself"; bad=1; fi
   if grep -qE "FATAL EXCEPTION|Capacitor/Console.*(Uncaught|Error)" /tmp/log.txt; then echo "::error::$name: errors in the log above"; bad=1; fi
+  adb exec-out screencap -p >"$GITHUB_WORKSPACE/pictures/$name.png" || { echo "::error::$name: the simulated phone stopped answering"; free -m; sudo dmesg | grep -iE "out of memory|killed process" | tail -5; exit 1; }
 done
 exit $bad

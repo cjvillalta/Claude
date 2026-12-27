@@ -19,6 +19,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       BUILD_NUMBER: ${{ github.run_number }}
       KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -42,7 +43,8 @@ jobs:
         if: env.KEY == ''
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc # tools on GitHub's machine that this build doesn't use
-          df -h /
+          (cd android && ./gradlew --stop) # it would keep a few GB of memory that the simulated phone needs
+          free -m && df -h /
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Open it on a simulated phone
@@ -54,6 +56,8 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disk-size: 4096M
+          ram-size: 3072M
+          cores: 2
           emulator-boot-timeout: 240
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: phone/android/try.sh
@@ -77,4 +81,4 @@ jobs:
         if: always() && env.KEY == '' && hashFiles('pictures/*.png') != ''
         run: |
           sudo apt-get install -y imagemagick >/dev/null
-          for f in pictures/*.png; do echo "PICTURE $f"; convert "$f" -resize 540x -quality 70 jpg:- | base64 -w 0; echo; done
+          for f in pictures/*.png; do echo "PICTURE $f"; convert "$f" -resize 540x -quality 70 jpg:- | base64 -w 0 || true; echo; done
