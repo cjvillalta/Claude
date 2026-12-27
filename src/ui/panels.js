@@ -36,9 +36,9 @@
         far = box.querySelector('[data-ahead]');
       if (!back) return;
       box.dataset.sum = JSON.stringify(sum);
-      back.hidden = !sum.back;
-      far.hidden = false;
-      if (w.last) {
+      back.hidden = false;
+      far.hidden = sum.worth && !w.shows; // it pays, but later than she looks ahead
+      if (w.last && !far.hidden) {
         back.innerHTML = `<span>${w.who} ${w.fall} after</span><b>${w.back}</b>`;
         far.innerHTML = `<span>Like this it takes</span><b>${w.like}</b>`;
         return;
@@ -294,6 +294,7 @@
             LF.app.changed();
             this.kraka(T.hour.starts);
             this.build();
+            p.scrollTo({ top: 0, behavior: LF.scene.calm ? 'auto' : 'smooth' }); // it comes up in the open door of the hall
           }
         };
       const r = $('#rek');

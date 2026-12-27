@@ -19,7 +19,17 @@
     CELL = [108, 144], // one lamp in assets/scenes/lamps.webp: first a cold one, then one that burns
     FROM = 150,
     TALL = { x: 335, y: 14, w: 500, h: 1083 }, // which part of the hall the upright painting shows (assets/scenes/vaka.webp)
-    DOOR = 330; // how far down the middle of the door is
+    DOOR = 330, // how far down the middle of the door is
+    ARCH = { l: 512, r: 657, top: 225, spring: 275, foot: 427 }, // the opening of the door: its sides, the top of the round, where the round begins, the floor
+    CREST = [
+      [512, 343],
+      [530, 335],
+      [551, 344],
+      [581, 329],
+      [611, 341],
+      [642, 333],
+      [657, 340],
+    ]; // the hills behind the water, from one top to the next dip
   const WALK = ['walk1', 'walk2', 'walk3', 'walk4', 'walk5', 'walk6'];
   const HUE = { storied: '#3fa8e6', godbound: '#ffb61e' }, // for the Sworn it burns as it always does
     dyed = {};
@@ -479,6 +489,83 @@
         x.restore();
       }
     },
+    /* the Wolf's Hour as they see it from inside: the sun over the hills across the water, and its light on the floor. day: how far it is up, 0 to 1 */
+    daylight(x, ox, oy, k, t, day) {
+      if (!day) return;
+      const up = LF.sums.ease(day),
+        { l, r, top, spring, foot } = ARCH,
+        mid = (l + r) / 2,
+        sx = 551,
+        sy = 356 - 46 * up,
+        light = (g, stops) => {
+          for (const [at, colour, a] of stops) g.addColorStop(at, `rgba(${colour},${a * up})`);
+          return g;
+        };
+      x.save();
+      x.translate(ox, oy);
+      x.scale(k, k);
+      x.save();
+      x.beginPath();
+      x.moveTo(l, spring);
+      x.ellipse(mid, spring, mid - l, spring - top, 0, Math.PI, 2 * Math.PI);
+      for (let i = CREST.length - 1; i > 0; i--) {
+        const [x1, y1] = CREST[i],
+          [x0, y0] = CREST[i - 1];
+        for (let n = 0; n <= 6; n++)
+          x.lineTo(x1 + ((x0 - x1) * n) / 6, y1 + ((y0 - y1) * (1 - Math.cos((Math.PI * n) / 6))) / 2 - 1.5);
+      }
+      x.closePath();
+      // the ship's sail stays in front of the sky
+      x.moveTo(608, 322);
+      x.lineTo(645, 322);
+      x.lineTo(641, 336);
+      x.lineTo(613, 336);
+      x.closePath();
+      x.rect(625.5, 317, 3, 5);
+      x.clip('evenodd');
+      x.fillStyle = light(x.createLinearGradient(0, top, 0, 345), [
+        [0, '255,170,120', 0.8],
+        [0.6, '255,206,136', 0.94],
+        [1, '255,238,186', 1],
+      ]);
+      x.fillRect(l, top, r - l, 125);
+      x.fillStyle = light(x.createRadialGradient(sx, sy, 8, sx, sy, 80), [
+        [0, '255,252,232', 1],
+        [0.25, '255,240,180', 0.7],
+        [1, '255,214,130', 0],
+      ]);
+      x.fillRect(l, top, r - l, 125);
+      x.fillStyle = `rgba(255,254,242,${up})`;
+      x.beginPath();
+      x.arc(sx, sy, 11, 0, 7);
+      x.fill();
+      x.restore();
+      x.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 7; i++) {
+        const wide = 9 + i * 4.5 + 4 * S(t * 1.7 + i * 2.1);
+        x.fillStyle = `rgba(255,204,112,${(0.62 - i * 0.05) * up})`;
+        x.beginPath();
+        x.ellipse(sx - i * 1.5 + 2 * S(t * 0.9 + i), 367 + i * 8.6, wide, 1.5 + i * 0.2, 0, 0, 7);
+        x.fill();
+      }
+      x.fillStyle = light(x.createRadialGradient(mid, DOOR, 60, mid, DOOR, 470), [
+        [0, '255,206,120', 0.36],
+        [0.4, '255,180,100', 0.17],
+        [1, '255,160,80', 0],
+      ]);
+      x.fillRect(mid - 470, DOOR - 470, 940, 940);
+      x.fillStyle = light(x.createLinearGradient(0, foot, 0, foot + 300), [
+        [0, '255,214,130', 0.4],
+        [1, '255,190,100', 0],
+      ]);
+      x.beginPath();
+      x.moveTo(l, foot);
+      x.lineTo(r, foot);
+      x.lineTo(r + 190, foot + 300);
+      x.lineTo(l - 190, foot + 300);
+      x.fill();
+      x.restore();
+    },
     /* the hall in the Hall tab: the fire grows with its level, and a lamp burns for every hall that is lit */
     drawFire(h, t, dt) {
       const { x, d, w } = h,
@@ -497,6 +584,7 @@
       x.drawImage(im, 0, FROM, WIDE, h.h / k, 0, 0, w, h.h);
       x.fillStyle = `rgba(22,10,34,${0.42 * (1 - grown) * (1 - this.flare * 0.7)})`;
       x.fillRect(0, 0, w, h.h);
+      this.daylight(x, 0, oy, k, t, LF.scene.day);
       this.lamps(x, 0, oy, k, t);
       this.longfire(x, 0, oy, k, t, pow, Math.min(6, 2 + Math.floor(S0.fire / 2)));
       x.fillStyle = '#ffd48a';

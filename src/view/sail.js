@@ -1196,11 +1196,11 @@
       if (this.dawn) this.sunrise(c, top, bot);
       if (!this.all) this.edges(c, d);
     },
-    /* they settled the first hall: on the way home the first daylight in nine years is on the water. 0 to 1 */
+    /* they settled the first hall: on the way home the first daylight in nine years is on the water. 0 to 1. Later the Wolf's Hour brings some of it back every day */
     get dawn() {
       return this.way === 'home' && LF.app.S.choices.fellsend === 'settle'
         ? smooth(clamp((49 - this.at) / 14, 0, 1))
-        : 0;
+        : smooth(LF.scene.day) * 0.7;
     },
     sunrise(c, top, bot) {
       const k = this.dawn,

@@ -27,6 +27,11 @@
       i.onerror = () => ok(null);
       i.src = src;
     });
+  /* fills a gradient with light: how far along, which colour, how strong at full day */
+  const shine = (g, day, stops) => {
+    for (const [at, colour, a] of stops) g.addColorStop(at, `rgba(${colour},${a * day})`);
+    return g;
+  };
   /* where the ice ends and the water begins, for a place with water on its left. Z is the distance along the whole road; the picture repeats every ten squares */
   const bank = Z => {
     const a = (Math.PI * Z) / 5;
@@ -133,10 +138,10 @@
       );
     },
 
-    /* the sky and the far land. hill: how the head at Fellsend lies, or nothing when it is not there */
-    sky(c, realm, along, hill, s) {
+    /* the sky and the far land. hill: how the head at Fellsend lies, or nothing when it is not there. day: how far the sun is up, 0 to 1 */
+    sky(c, realm, along, hill, s, day) {
       const d = this.art(realm).data;
-      this.still(c, 'sky', [realm, along], s, -EDGE, V.hz + 1, x => this.range(x, realm, along));
+      this.still(c, 'sky', [realm, along, day.toFixed(3)], s, -EDGE, V.hz + 1, x => this.range(x, realm, along, day));
       // the hill at Fellsend that breathes, and is no hill
       if (d.head && hill) {
         const [x, w, h, px, py] = d.head;
@@ -149,12 +154,14 @@
     },
     /* how far the far land has moved by */
     pan: (d, along) => along * ((d.far[0] * 132) / d.far[1] - W - 10) + 4,
-    range(c, realm, along) {
+    range(c, realm, along, day) {
       const A = this.art(realm),
         hz = V.hz,
         d = A.data;
       c.drawImage(A.sky, -75, hz - 268, 540, 420);
+      if (day > 0 && !d.under) this.sun(c, along, day);
       if (!d.under) {
+        c.globalAlpha = 1 - day;
         const [r, up] = d.moon || [52, 96],
           mx = lerp(46, W - 40, along),
           my = hz - up - S(along * Math.PI) * 16;
@@ -166,22 +173,92 @@
           c.fillRect(mx - r * 2, my - r * 2, r * 4, r * 4);
         }
         c.drawImage(A.disc, mx - r / 2, my - r / 2, r, r);
+        c.globalAlpha = 1;
       }
       c.drawImage(A.far, -this.pan(d, along), hz + 9 - 132, (d.far[0] * 132) / d.far[1], 132);
+      if (day > 0 && d.under) this.beams(c, day);
     },
 
-    /* the snow, laid down in strips: thick ones while the band walks, thin ones once it stands. gate: how far up the road the giants' gate is, when there is one */
-    ground(c, realm, world, gate, s) {
+    /* the Wolf's Hour: the sun comes up behind the far land */
+    sun(c, along, day) {
+      const hz = V.hz,
+        x = lerp(W - 96, 96, along),
+        y = hz + 24 - 108 * day;
+      c.fillStyle = shine(c.createLinearGradient(0, hz - 230, 0, hz), day, [
+        [0, '255,176,120', 0.12],
+        [0.55, '255,184,112', 0.5],
+        [1, '255,232,168', 0.9],
+      ]);
+      c.fillRect(-EDGE, -EDGE, W + 2 * EDGE, hz + EDGE + 1);
+      c.fillStyle = shine(c.createRadialGradient(x, y, 20, x, y, 170), day, [
+        [0, '255,250,226', 1],
+        [0.1, '255,238,176', 0.8],
+        [0.4, '255,208,124', 0.34],
+        [1, '255,196,110', 0],
+      ]);
+      c.fillRect(x - 170, y - 170, 340, 340);
+      c.fillStyle = `rgba(255,253,238,${day})`;
+      c.beginPath();
+      c.arc(x, y, 23, 0, 7);
+      c.fill();
+    },
+    /* inside the mountain it falls in from above */
+    beams(c, day) {
+      const hz = V.hz;
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      for (const [top, foot, wide, a] of [
+        [110, 30, 30, 0.34],
+        [214, 172, 46, 0.42],
+        [322, 336, 24, 0.3],
+      ]) {
+        c.fillStyle = shine(c.createLinearGradient(0, -EDGE, 0, hz + 4), day, [
+          [0, '255,226,150', a],
+          [0.7, '255,196,110', a * 0.6],
+          [1, '255,180,90', 0],
+        ]);
+        c.beginPath();
+        c.moveTo(top - wide / 2, -EDGE);
+        c.lineTo(top + wide / 2, -EDGE);
+        c.lineTo(foot + wide * 1.3, hz + 4);
+        c.lineTo(foot - wide * 1.3, hz + 4);
+        c.fill();
+      }
+      c.restore();
+    },
+    /* and its light on the ground, most of it far off */
+    warmth(c, day) {
+      const all = [-EDGE, V.hz - 1, W + 2 * EDGE, V.H + EDGE - V.hz + 1];
+      c.save();
+      c.globalCompositeOperation = 'soft-light';
+      c.fillStyle = shine(c.createLinearGradient(0, V.hz, 0, V.H), day, [
+        [0, '255,206,110', 0.95],
+        [1, '255,186,110', 0.6],
+      ]);
+      c.fillRect(...all);
+      c.globalCompositeOperation = 'source-over';
+      c.fillStyle = shine(c.createLinearGradient(0, V.hz, 0, V.H), day, [
+        [0, '255,214,130', 0.34],
+        [0.7, '255,196,110', 0],
+      ]);
+      c.fillRect(...all);
+      c.restore();
+    },
+
+    /* the snow, laid down in strips: thick ones while the band walks, thin ones once it stands. gate: how far up the road the giants' gate is, when there is one.
+       When the sun is up, its light lies on it */
+    ground(c, realm, world, gate, s, day) {
       this.still(
         c,
         'ground',
-        [realm, world.toFixed(3), this.art(realm).gate ? gate.toFixed(3) : ''],
+        [realm, world.toFixed(3), this.art(realm).gate ? gate.toFixed(3) : '', day.toFixed(3)],
         s,
         V.hz - 1,
         V.H + EDGE,
         (x, fine) => {
           this.snow(x, realm, world, fine ? 0.8 : 2.4);
           this.spill(x, realm, gate);
+          if (day > 0) this.warmth(x, day);
         },
       );
     },

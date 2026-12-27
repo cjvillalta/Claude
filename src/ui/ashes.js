@@ -97,17 +97,21 @@
       return !!this.ahead(S)?.worth;
     },
     /* the count in words: back in four minutes, eleven stops further in fifteen. The real way back takes some 5% longer than the count.
-       last: they are stuck at the end of a hall. Then there are no stops further, and what counts is how long whoever stands there still stands */
+       last: they are stuck at the end of a hall. Then there are no stops further, and what counts is how long whoever stands there still stands.
+       shows: they are better off before the time is over that she looks ahead */
     aheadWords(sum) {
       const { boss, place } = LF.cairn(sum.wall),
         who = boss ? LF.foes[place.boss].name : '',
-        ahead = span(E.rekindle.ahead);
+        last = sum.wall % 50 === 0,
+        ahead = span(E.rekindle.ahead),
+        time = s => (s ? span(s * 1.06) : LF.fill(T.ashes.more, { time: ahead }));
       return {
-        last: sum.wall % 50 === 0,
+        last,
+        shows: sum.back > 0 && (last ? !sum.like || sum.like > sum.back : sum.further > 0),
         who,
         fall: / and /.test(who) ? 'fall' : 'falls',
-        back: span(sum.back * 1.06),
-        like: sum.like ? span(sum.like * 1.06) : LF.fill(T.ashes.more, { time: ahead }),
+        back: time(sum.back),
+        like: time(sum.like),
         ahead,
         further: Math.abs(sum.further) === 1 ? T.ashes.stop : LF.fill(T.ashes.stops, { n: Math.abs(sum.further) }),
       };
@@ -115,7 +119,7 @@
     /* and as Kraka says it. The first time it's news */
     ashesLine(S) {
       const w = this.aheadWords(this.ahead(S)),
-        line = LF.fill(w.last ? T.ashes.last : T.ashes.now, w);
+        line = LF.fill(!w.shows ? T.ashes.far : w.last ? T.ashes.last : T.ashes.now, w);
       return S.runs ? line : LF.fill(T.ashes.first, { line });
     },
     toFire() {

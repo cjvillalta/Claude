@@ -12,6 +12,7 @@ const PACE =
         ahead: 24 * 3600,
         worth: 1,
         least: 3,
+        sure: true,
       }
     : {
         rekindleFrom: 50,
@@ -25,6 +26,7 @@ const PACE =
         ahead: 15 * 60,
         worth: 2,
         least: 1,
+        sure: false,
       };
 LF.economy = {
   level: { growth: 1.05, every: 10, jump: 1.3, cost: 8, costGrowth: 1.08, bendAt: 12, bend: 2.6 },
@@ -57,6 +59,7 @@ LF.economy = {
     ahead: PACE.ahead,
     worth: PACE.worth,
     least: PACE.least, // and only when the ashes bring the fire so many levels
+    sure: PACE.sure, // so many levels always pay in the end. From the third month on the way back takes longer than she looks ahead, and without this she'd say nothing for weeks
     wait: 120,
   },
   orders: {

@@ -246,7 +246,7 @@
         S.iron += p.iron;
         S.marks += p.marks;
       }
-      Sc.day += ((G.hourLeft(S) ? 1 : 0) - Sc.day) * Math.min(1, dt * 0.8);
+      Sc.day = LF.sums.clamp(G.hourLeft(S) ? 1 : 0, Sc.day - dt / 4, Sc.day + dt / 4); // the sun takes four seconds, up or down
       if (!paused) this.advance(dt * sp);
       if (!paused || LF.sail.all) LF.sail.update(LF.sail.phase === 'look' || LF.sail.all ? dt : dt * Math.min(2, sp));
       const C = LF.cairn(S.stage);

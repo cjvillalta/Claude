@@ -50,6 +50,8 @@ LF.text = {
     now: 'Let the fire burn down, and raise them as they go. After <b>{back}</b> they’re back here, and after {ahead} they’re <b>{further} further</b> than like this.',
     /* stuck at the last stop of a hall */
     last: 'Let the fire burn down, and raise them as they go. {who} {fall} after <b>{back}</b>. Like this it takes <b>{like}</b>.',
+    /* the way back is long by now, and the new strength only shows after it */
+    far: 'Let the fire burn down, and raise them as they go. The way back takes <b>{back}</b>, and what the fire gains <b>stays for good</b>.',
     more: 'more than {time}',
     stop: 'one stop',
     stops: '{n} stops',

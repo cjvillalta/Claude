@@ -799,8 +799,9 @@
           clamp(this.along || 0, 0, 1),
           this.battle?.units.some(u => u.id === 'fenrir') ? null : { now: this.now, up: this.headUp },
           s,
+          ease(this.day),
         );
-        LF.place.ground(c, r, this.world, this.mile - this.world + 8.6, s);
+        LF.place.ground(c, r, this.world, this.mile - this.world + 8.6, s, ease(this.day));
         LF.place.ripples(c, r, this.world, this.now);
       } else {
         c.fillStyle = '#2a1c3a';
@@ -846,12 +847,6 @@
         if (this.mode === 'fight' || this.mode === 'won' || this.mode === 'lost') this.bars(c, f);
         else if (!f.side && this.mode === 'place') this.tag(c, f);
       this.effects(c, false);
-      if (this.day > 0.01) {
-        c.globalAlpha = this.day * 0.26;
-        c.fillStyle = '#ffdf96';
-        c.fillRect(-10, -10, W + 20, V.H + 20);
-        c.globalAlpha = 1;
-      }
     },
     /* what stands along a painted road: trees and rocks, a cairn at every board, a fire at both its far corners, a gate before a boss. Whatever stands past the board is behind everybody,
      so it is kept as layers, with only the far fires drawn anew between them. The rest goes into `all`, to be sorted in between the fighters. A thing is [how far up the road, draw, does it move] */

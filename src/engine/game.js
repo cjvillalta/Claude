@@ -784,7 +784,7 @@
      like: how long it takes to get past whoever beat them if they go on as they are, or 0 if it takes longer than that.
      worth: it gets them further, or to the end of the hall sooner, and whoever beat them doesn't fall in a minute anyway. A player who starts over whenever this says so gets on faster than with any other rule we tried (tools/pace.mjs) */
   G.ahead = function* (S) {
-    const { ahead, worth, wait } = E.rekindle,
+    const { ahead, worth, wait, sure } = E.rekindle,
       fire = yield* G.reach(S, ahead, true),
       like = yield* G.reach(S, ahead),
       further = fire.at - like.at,
@@ -794,7 +794,7 @@
       back: fire.past,
       like: like.past,
       further,
-      worth: fire.past > 0 && (further >= worth || sooner) && (!like.past || like.past > wait),
+      worth: (sure || (fire.past > 0 && (further >= worth || sooner))) && (!like.past || like.past > wait),
     };
   };
   G.rekindle = S => {
