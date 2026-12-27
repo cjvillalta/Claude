@@ -303,7 +303,7 @@ def paint(W, H, FL, P0, P1, G0, G1, tops, tall):
         out = np.dstack([np.where(im[..., 3:] > 1e-4, im[..., :3] / np.maximum(im[..., 3:], 1e-4), 0), im[..., 3]])
         out = (np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)
         f = OUT + 'gate-tall.webp'
-        _I.fromarray(out, 'RGBA').save(f, quality=84, method=5, alpha_quality=90)
+        _I.fromarray(out, 'RGBA').save(f, quality=84, method=5, alpha_quality=75)
         print(f, os.path.getsize(f) // 1024, 'KB')
         return
     sn = path(np.r_[S, [(W + 20, H + 10), (-20, H + 10)]])

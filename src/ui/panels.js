@@ -11,6 +11,7 @@
   const nowNext = (a, b) => (a === b ? a : `${a} <u>${b}</u>`);
   const hours = h => Math.floor(h) + ['', '¼', '½', '¾'][Math.floor((h % 1) * 4)];
   const stop = n => `${LF.cairn(n).hall.marker} ${cairnIn(n)}`;
+  const place = n => `${LF.cairn(n).hall.name}, ${stop(n)}`;
   /* where the people in the hall came from */
   const homes = S => {
     const from = LF.halls.filter(h => S.choices[h.id] === 'settle').map(h => h.name);
@@ -36,8 +37,13 @@
       if (!back) return;
       box.dataset.sum = JSON.stringify(sum);
       back.hidden = !sum.back;
-      back.innerHTML = `<span>Back here in</span><b>${w.back}</b>`;
       far.hidden = false;
+      if (w.last) {
+        back.innerHTML = `<span>${w.who} ${w.fall} in</span><b>${w.back}</b>`;
+        far.innerHTML = `<span>Like this it takes</span><b>${w.like}</b>`;
+        return;
+      }
+      back.innerHTML = `<span>Back here in</span><b>${w.back}</b>`;
       far.innerHTML = `<span>In ${w.ahead}</span><b>${sum.further ? `${w.further} ${sum.further > 0 ? 'further' : 'behind'}` : 'no further than like this'}</b>`;
     },
     /* ---------- the quick row: whoever is on the board, one tap to raise, hold to look closer ---------- */
@@ -136,6 +142,8 @@
           up: c.querySelector('.up'),
         });
       }
+      p.append(el('<div class="box last" hidden></div>'));
+      this.lastFight();
     },
 
     /* ---------- the smithy: three pieces hang on each place on the board ---------- */
@@ -218,7 +226,7 @@
             } ${LF.fill(T.ashes.from, { place: stop(G.rekindleTo(S)) })}${
               S.wall ? '' : ' ' + LF.fill(T.ashes.soon, { marker: LF.cairn(S.best).hall.marker })
             }</p>`
-          : `<p class="dim">${LF.fill(T.ashes.none, { n: E.rekindle.from })}</p>`
+          : `<p class="dim">${LF.fill(T.ashes.none, { stop: stop(E.rekindle.from), hall: LF.cairn(E.rekindle.from).hall.name })}</p>`
       }</div>`;
       p.innerHTML = `${now ? again : ''}${this.fireGains(S, { ...S, fire: S.fire + 1 })}
       <div class="row"><button class="btn fire big" id="feed">Feed the fire ${ico('ember')} ${num(c)}</button><button class="btn fire big" id="feedall" ${all.up > 1 ? '' : 'hidden'}>To level ${all.fire}</button></div>
@@ -303,19 +311,26 @@
     /* ---------- feathers and marks ---------- */
     feathers(p, S) {
       const O = E.draws.odds,
-        own = G.owned(S);
-      p.innerHTML = `<div class="plume"><div class="big">${ico('feathers')}<b id="feathers"></b></div><p>Burn a feather and somebody sees the light. Feathers are earned on the road and never sold.</p></div>
+        own = G.owned(S),
+        away = LF.heroOrder.filter(id => !S.heroes[id] && !H[id].join);
+      p.innerHTML = `<div class="hearth far"><canvas></canvas><div class="lv"><b id="feathers"></b><span>${ico('feathers')}feathers</span></div>${away.length ? `<div class="lv right"><span>${away.length} still out there</span></div>` : ''}</div>
       <div class="row"><button class="btn fire grow" id="one">Burn one</button><button class="btn grow" id="ten">Burn ten</button></div>
       <p class="odds">${Object.keys(O)
         .map(r => `<span style="--r:${LF.ranks[r].col}">${LF.ranks[r].name} ${pct(O[r])}</span>`)
-        .join('')}<br><span class="dim" id="sure"></span></p>
-      <div class="box"><div class="row"><h3 class="grow">Ask Kraka for a verse</h3><div class="stock small">${ico('marks')}<b id="marks"></b></div></div><p class="dim small">Three verses make two stars, nine make three, twenty-seven make four.</p><div class="verses">${own
+        .join(
+          '',
+        )}<br><span class="dim" id="sure"></span></p><p class="dim small light">Burn a feather and somebody sees the light. Feathers are earned on the road and never sold.</p>
+      <div class="box"><div class="row"><h3 class="grow">Ask Kraka for a verse</h3><div class="stock small">${ico('marks')}<b id="marks"></b>marks</div></div><p class="dim small">Three verses make two stars, nine make three, twenty-seven make four.</p><div class="verses">${own
         .map(id => {
           const need = G.nextStar(S, id),
             n = S.heroes[id].n;
           return `<div style="${colours(id)}"><i style="background-image:url(${face(id)})"></i><span class="grow"><b>${H[id].short}</b> ${stars(G.star(S, id), 4)}<br><small>${need ? `${n} of ${need} verses` : 'Every verse is written'}</small></span>${need ? `<button class="btn" data-v="${id}">${ico('marks')}${G.markPrice(id)}</button>` : ''}</div>`;
         })
         .join('')}</div></div>${this.stallOpen(S) ? this.stallCard() : ''}`;
+      this.hearth = {
+        ...this.canvas(p.querySelector('.far canvas')),
+        draw: (h, t, dt) => this.drawFar(h, t, dt, away),
+      };
       if ($('#stall')) $('#stall').onclick = () => this.stall();
       $('#one').onclick = () => LF.app.burn(1);
       $('#ten').onclick = () => LF.app.burn(10);
@@ -353,7 +368,7 @@
           : S.log.length
             ? S.log
                 .slice(0, 30)
-                .map(l => `<div class="verse ${l.kind || ''}">${l.text}<small>Cairn ${num(l.n || 1)}</small></div>`)
+                .map(l => `<div class="verse ${l.kind || ''}">${l.text}<small>${place(l.n || 1)}</small></div>`)
                 .join('')
             : '<p class="dim" style="margin-top:8px">Nothing yet. She’s sharpening a quill.</p>'
       }
@@ -546,6 +561,7 @@
         b.setAttribute('aria-pressed', +b.dataset.n === this.step);
       const all = $('#all');
       if (all) all.disabled = !Object.keys(S.board).some(id => G.canRaise(S, id, 1).n);
+      U.lastFight();
     },
     smithy(S) {
       const i = $('#iron');
@@ -573,7 +589,8 @@
       const f = $('#feathers');
       if (!f) return;
       const n = Math.floor(S.feathers);
-      f.textContent = `${num(n)} ${n === 1 ? 'feather' : 'feathers'}`;
+      f.textContent = num(n);
+      f.nextElementSibling.lastChild.textContent = n === 1 ? 'feather' : 'feathers';
       $('#one').disabled = n < 1;
       $('#ten').disabled = n < 10;
       $('#marks').textContent = short(S.marks);

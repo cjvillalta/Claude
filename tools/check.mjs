@@ -91,7 +91,10 @@ for (const id of LF.heroOrder) {
   }
   for (const k of ['cards', 'faces', 'eyes']) file(`assets/${k}/${id}.webp`, id);
   person(id, 'hero');
-  if (!h.join && !LF.told.arrivals[id]) bad('nobody opens the door for', id);
+  if (!h.join) {
+    if (!LF.told.arrivals[id]) bad('nobody opens the door for', id);
+    file(`assets/scenes/walk-${id}.webp`, id);
+  }
 }
 for (const hall in LF.scenes)
   for (const s of LF.scenes[hall]) {
@@ -166,7 +169,9 @@ need(
   'name top ring ringPlain ringSmall ringManage four heroes feathers thanks plainCancelled restored restoredAlready restoredNone plainNoHeroes',
   'the stall',
 );
-for (const f of ['harbour', 'boats', 'den']) file(`assets/scenes/${f}.webp`, 'home');
+for (const f of ['harbour', 'boats', 'den', 'vaka', 'lamps', 'hill', 'smithy', 'farlight', 'feather'])
+  file(`assets/scenes/${f}.webp`, 'home');
+file('assets/gear.webp', 'the smithy');
 for (const list of Object.values(E.harbour.boats))
   for (const i of list) if (!W.harbour.boats[i]?.name) bad('no name for boat', i);
 E.cub.sizes.forEach((z, i) => {

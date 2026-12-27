@@ -16,9 +16,12 @@
       [672, 206],
     ],
     LAMP = { x: 424, step: 46, y: 186 },
+    CELL = [108, 144], // one lamp in assets/scenes/lamps.webp: first a cold one, then one that burns
     FROM = 150,
-    TALL = { x: 335, y: 14, w: 500, h: 1083 }; // which part of the hall the upright painting shows (assets/scenes/vaka.webp)
-  const HUE = { sworn: '#d9974a', storied: '#3fa8e6', godbound: '#ffc02e' },
+    TALL = { x: 335, y: 14, w: 500, h: 1083 }, // which part of the hall the upright painting shows (assets/scenes/vaka.webp)
+    DOOR = 330; // how far down the middle of the door is
+  const WALK = ['walk1', 'walk2', 'walk3', 'walk4', 'walk5', 'walk6'];
+  const HUE = { storied: '#3fa8e6', godbound: '#ffb61e' }, // for the Sworn it burns as it always does
     dyed = {};
   let hall = null;
   const picture = () => {
@@ -28,21 +31,34 @@
     }
     return hall.complete && hall.naturalWidth ? hall : null;
   };
-  /* the painted flames in another colour, for whoever is coming to the fire */
-  const flames = key => {
+  /* the painted flames for a bed of coals. On the road they burn in bowls, so their feet are cut off straight: here these are rounded. key: another colour, when somebody rare is coming to the fire */
+  const flames = (key = null) => {
     const im = LF.place.fires;
-    if (!im || !HUE[key]) return im;
-    return (dyed[key] ??= (() => {
-      const v = document.createElement('canvas');
-      v.width = im.naturalWidth;
-      v.height = im.naturalHeight;
-      const c = v.getContext('2d');
+    if (!im) return null;
+    return (dyed[HUE[key] ? key : 'plain'] ??= (() => {
+      const v = Object.assign(document.createElement('canvas'), { width: im.naturalWidth, height: im.naturalHeight }),
+        c = v.getContext('2d'),
+        wash = (how, colour) => {
+          c.globalCompositeOperation = how;
+          c.fillStyle = colour;
+          c.fillRect(0, 0, v.width, v.height);
+        };
       c.drawImage(im, 0, 0);
-      c.globalCompositeOperation = 'color';
-      c.fillStyle = HUE[key];
-      c.fillRect(0, 0, v.width, v.height);
+      if (key === 'godbound') wash('screen', '#8a5a20'); // the dark parts of a golden flame would be olive
+      if (HUE[key]) wash('color', HUE[key]);
       c.globalCompositeOperation = 'destination-in';
       c.drawImage(im, 0, 0);
+      c.globalCompositeOperation = 'destination-out';
+      c.fillStyle = '#000';
+      for (const [part, [x, y, w, h]] of Object.entries(LF.places.fires.parts))
+        if (/^flame\d/.test(part)) {
+          c.beginPath();
+          c.moveTo(x - 1, y + h * 0.8);
+          c.quadraticCurveTo(x + w / 2, y + h * 1.2, x + w + 1, y + h * 0.8);
+          c.lineTo(x + w + 1, y + h + 1);
+          c.lineTo(x - 1, y + h + 1);
+          c.fill();
+        }
       return v;
     })());
   };
@@ -67,10 +83,64 @@
     const im = (pics[src] ??= Object.assign(new Image(), { src }));
     return im.complete && im.naturalWidth ? im : null;
   };
-  /* fetched soon after the game has opened, so that the tab never opens dark */
+  /* the hill in the Feathers tab (assets/scenes/farlight.webp, 1170 wide). mid: the line in the middle of the tab, and on a low screen. hole and door: the light of the hall at Vaka. from, to: the way up for whoever hasn't come yet, and size: how large they are there. shore: room for a lamp for everybody who is still out there */
+  const HILL = {
+    im: 'assets/scenes/farlight.webp',
+    mid: [274, 302],
+    hole: [372, 268],
+    door: [424, 333],
+    from: [1010, 548],
+    to: [884, 393],
+    size: 0.66,
+    shore: [
+      [650, 292],
+      [470, 289],
+      [96, 292],
+      [560, 291],
+      [196, 290],
+      [740, 289],
+    ],
+  };
+  /* fetched soon after the game has opened, so that no tab opens dark */
   globalThis.addEventListener?.('load', () =>
-    setTimeout(() => (picture(), [SMITHY.im, SMITHY.gear].forEach(pic)), 2500),
+    setTimeout(() => (picture(), [SMITHY.im, SMITHY.gear, HILL.im].forEach(pic)), 2500),
   );
+  /* one picture of somebody from behind as a dark outline, z times as large, with the light of the hall along their left side and the sky along their right. x, y: where its corner is from the ground under them */
+  const outline = (im, [sx, sy, w, h, dx, dy], z, k) => {
+    const layer = (at, from, ...tint) => {
+        const v = Object.assign(document.createElement('canvas'), {
+            width: Math.ceil(w * z) + 8,
+            height: Math.ceil(h * z) + 8,
+          }),
+          c = v.getContext('2d');
+        c.imageSmoothingQuality = 'high';
+        from(c, 4 + at, 4);
+        for (const [how, what] of tint) {
+          c.globalCompositeOperation = how;
+          if (typeof what === 'string') {
+            c.fillStyle = what;
+            c.fillRect(0, 0, v.width, v.height);
+          } else what(c);
+        }
+        return v;
+      },
+      /* mirrored, so that they look towards the hall */
+      body = (c, X, Y) => {
+        c.save();
+        c.translate(X + w * z, Y);
+        c.scale(-1, 1);
+        c.drawImage(im, sx, sy, w, h, 0, 0, w * z, h * z);
+        c.restore();
+      },
+      edge = (side, col) =>
+        layer(0, body, ['destination-out', c => body(c, 4 + side * 1.3 * z ** 0.5, 5)], ['source-in', col]),
+      dark = layer(0, body, ['source-atop', 'rgba(20,13,44,.86)']),
+      c = dark.getContext('2d');
+    c.globalCompositeOperation = 'source-over';
+    c.drawImage(edge(1, 'rgba(255,184,104,.95)'), 0, 0);
+    c.drawImage(edge(-1, 'rgba(126,226,208,.6)'), 0, 0);
+    return { im: dark, x: -dx - w / k, y: dy };
+  };
   /* one piece of the sheet, as if it came out of the fire */
   let glowing = { i: -1 };
   const hot = (im, i) => {
@@ -122,7 +192,7 @@
         Y = y => h.h - (SMITHY.to - y) * k,
         im = pic(SMITHY.im),
         sheet = pic(SMITHY.gear),
-        fires = LF.place.fires,
+        fires = flames(),
         [fx, fy] = SMITHY.coals,
         [ax, ay] = SMITHY.anvil,
         m = (this.smith ??= { blows: [], sparks: [], heat: 0, puff: 0 });
@@ -223,6 +293,126 @@
       x.globalAlpha = 1;
       m.sparks = m.sparks.filter(q => q.t < q.life);
     },
+    /* the Feathers tab: the light of the hall at Vaka from a hill far away. A lamp burns on the shore for everybody who hasn't come yet, and one of them has walked up to look at it. away: their ids */
+    drawFar(h, t, dt, away) {
+      const { x, d, w } = h,
+        k = w / WIDE,
+        mid = HILL.mid[h.h / k < 400 ? 1 : 0],
+        Y = y => h.h / 2 + (y - mid) * k,
+        im = pic(HILL.im),
+        calm = LF.scene.calm,
+        S0 = LF.app.S,
+        who = S0.draws ? away[S0.draws % away.length] : LF.economy.draws.first,
+        m = (this.hill ??= { flare: 0 });
+      x.setTransform(d, 0, 0, d, 0, 0);
+      x.fillStyle = '#141034';
+      x.fillRect(0, 0, w, h.h);
+      if (!im) return;
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(im, 0, mid - h.h / k / 2, WIDE, h.h / k, 0, 0, w, h.h);
+      const glow = (X, y, r, col, a) => {
+        const g = x.createRadialGradient(X * k, Y(y), 0, X * k, Y(y), r * k);
+        g.addColorStop(0, `rgba(${col},${a})`);
+        g.addColorStop(1, `rgba(${col},0)`);
+        x.fillStyle = g;
+        x.fillRect((X - r) * k, Y(y - r), 2 * r * k, 2 * r * k);
+      };
+      /* the light of the hall, which leaps after a feather has burned */
+      m.flare = Math.max(0, m.flare - dt * 0.4);
+      x.globalCompositeOperation = 'lighter';
+      const [hx, hy] = HILL.hole,
+        beat = 0.5 + 0.3 * S(t * 7) + 0.2 * S(t * 17);
+      glow(hx, hy - 40, 210, '255,158,82', 0.05 + 0.05 * beat + 0.5 * m.flare);
+      glow(...HILL.door, 80, '255,190,96', 0.14 + 0.12 * beat + 0.3 * m.flare);
+      if (m.flare) {
+        const g = x.createLinearGradient(0, Y(hy), 0, Y(mid - 260));
+        g.addColorStop(0, `rgba(255,200,120,${0.8 * m.flare})`);
+        g.addColorStop(1, 'rgba(255,170,90,0)');
+        x.fillStyle = g;
+        x.fillRect((hx - 26) * k, 0, 52 * k, Y(hy));
+      }
+      x.globalCompositeOperation = 'source-over';
+      away.forEach((id, i) => {
+        const [X, y] = HILL.shore[i % HILL.shore.length],
+          on = calm ? 1 : 0.75 + 0.25 * S(t * 1.7 + i * 2.4) * S(t * 0.9 + i);
+        glow(X, y, 25, '255,190,66', 0.7 * on);
+        x.fillStyle = `rgba(255,204,96,${0.34 * on})`;
+        x.fillRect((X - 2) * k, Y(y + 10), 4 * k, 20 * k);
+        x.fillStyle = '#ffe394';
+        x.beginPath();
+        x.arc(X * k, Y(y), 3.3 * k + 0.2, 0, 7);
+        x.fill();
+      });
+      x.fillStyle = '#ffdc9a';
+      for (let i = 0; i < 9; i++) {
+        const a = (t * (0.1 + (i % 4) * 0.03) + i * 0.37) % 1;
+        x.globalAlpha = (1 - a) * 0.95;
+        x.beginPath();
+        x.arc((hx + (((i * 0.61) % 1) - 0.5) * 34 + S(t * 1.3 + i * 2) * 10 * a) * k, Y(hy - 6 - a * 200), 1, 0, 7);
+        x.fill();
+      }
+      x.globalAlpha = 1;
+      if (who && away.length) this.onHill(h, m, who, k, Y, t, dt);
+      if (!calm) {
+        x.fillStyle = '#f2f4ff';
+        for (let i = 0; i < 26; i++) {
+          const a = (t * (0.05 + (i % 5) * 0.012) + i * 0.381) % 1;
+          x.globalAlpha = 0.35 + 0.1 * (i % 5);
+          x.beginPath();
+          x.arc(
+            ((((i * 0.618) % 1) * w + S(t * 0.6 + i) * 9 + t * 5) % (w + 8)) - 4,
+            a * (h.h + 8) - 4,
+            0.6 + 0.22 * (i % 4),
+            0,
+            7,
+          );
+          x.fill();
+        }
+        x.globalAlpha = 1;
+      }
+    },
+    /* somebody who hasn't come yet walks up the hill, stands there and looks at the light. They start again when the tab has been away for a while */
+    onHill({ x, d }, m, id, k, Y, t, dt) {
+      const z = HILL.size * k * d;
+      if (m.id !== id || m.z !== z) {
+        Object.assign(m, { id, z, steps: null, on: 0 });
+        LF.scene.sheet(id).then(im => {
+          if (!im || m.id !== id || m.z !== z) return;
+          const F = LF.film[id],
+            q = F.k || 1;
+          m.steps = Object.fromEntries(
+            [...WALK, 'idle1', 'idle2'].map(n => [n, outline(im, F.up[n] || F.up.idle1, z / q, q)]),
+          );
+        });
+      }
+      if (t - (m.seen ?? -9) > 2) m.on = 0;
+      m.seen = t;
+      if (!m.steps) return;
+      m.on += dt;
+      const calm = LF.scene.calm,
+        p = calm ? 1 : Math.min(1, m.on / 3),
+        size = HILL.size * k * (1.22 - 0.22 * p),
+        X = (HILL.from[0] + (HILL.to[0] - HILL.from[0]) * p) * k,
+        y = Y(HILL.from[1] + (HILL.to[1] - HILL.from[1]) * p),
+        put = (n, a) => {
+          const f = m.steps[n],
+            e = size / z; // the outline is already as large as it stands on the hill
+          x.globalAlpha = a;
+          x.drawImage(f.im, X + f.x * size - 4 * e, y + f.y * size - 4 * e, f.im.width * e, f.im.height * e);
+        },
+        there = clamp(m.on * 3, 0, 1);
+      x.fillStyle = 'rgba(14,10,46,.45)';
+      x.globalAlpha = there;
+      x.beginPath();
+      x.ellipse(X + 46 * size, y + 2 * size, 74 * size, 11 * size, 0.05, 0, 7);
+      x.fill();
+      if (p < 1) put(WALK[Math.floor(m.on * 6.4) % 6], there);
+      else {
+        put('idle1', there);
+        if (!calm) put('idle2', there * (0.5 + 0.5 * S(t * 1.8)));
+      }
+      x.globalAlpha = 1;
+    },
     /* iron has gone into a piece: up to three blows on it, while it glows */
     strike(piece, times = 1) {
       const m = this.smith;
@@ -241,7 +431,7 @@
       c.save();
       c.globalCompositeOperation = 'lighter';
       c.fillStyle = g;
-      c.fillRect(ox, oy, WIDE * k, 900 * k);
+      c.fillRect(ox, oy, WIDE * k, 1150 * k);
       c.restore();
       BED.forEach(([y, w], i) => {
         if (i < 6 - rows) return;
@@ -255,12 +445,12 @@
     },
     /* eight lamps over the door, one for every dark hall */
     lamps(x, ox, oy, k, t) {
-      const lit = Object.keys(LF.app.S.choices).length;
+      const lit = Object.keys(LF.app.S.choices).length,
+        im = U.pic('lamps');
       for (let i = 0; i < 8; i++) {
         const X = ox + (LAMP.x + LAMP.step * i) * k,
           Y = oy + LAMP.y * k,
           on = i < lit,
-          b = 13 * k,
           sway = LF.scene.calm ? 0 : S(t * 1.1 + i) * 1.6 * k;
         x.strokeStyle = '#150a1a';
         x.lineWidth = 3 * k;
@@ -279,26 +469,9 @@
           x.restore();
         }
         x.save();
-        x.translate(X + sway, Y + 16 * k);
-        x.beginPath();
-        x.moveTo(-b * 0.7, 0);
-        x.lineTo(b * 0.7, 0);
-        x.lineTo(b, 10 * k);
-        x.lineTo(b * 0.8, 38 * k);
-        x.lineTo(-b * 0.8, 38 * k);
-        x.lineTo(-b, 10 * k);
-        x.closePath();
-        x.fillStyle = on ? '#ffe9ac' : '#3a2440';
-        x.fill();
-        x.strokeStyle = '#150a1a';
-        x.lineWidth = 4 * k;
-        x.stroke();
-        if (on) {
-          x.fillStyle = '#fffbe8';
-          x.beginPath();
-          x.ellipse(0, 22 * k, 5 * k, 10 * k, 0, 0, 7);
-          x.fill();
-        }
+        x.translate(X + sway, Y + 14 * k);
+        x.rotate(-sway * 0.03);
+        if (im) x.drawImage(im, on ? CELL[0] : 0, 0, ...CELL, -18 * k, -4 * k, 36 * k, 48 * k);
         x.restore();
       }
     },
@@ -371,25 +544,44 @@
       c.globalAlpha = 1;
       return LF.place.fires && { x: ox + 585 * k, y: oy + 610 * k, k };
     },
-    /* the same hall behind a burning feather, on the whole screen */
-    drawHall(c, w, h, t, pow, key) {
-      const im = picture(),
-        k = Math.max(w * 1.85, h * 0.86) / WIDE,
+    /* the same hall behind a burning feather, on the whole screen.
+       near: how many times closer than in the story scenes, with the door as the middle. dark: how much night lies over it. pow and key: how high the fire burns, and in whose colour. who(ox, oy, k): draws whoever is outside, behind the flames */
+    drawHall(c, w, h, t, { pow, key = null, near = 1, dark = 0, who = null }) {
+      const im = U.pic('vaka'),
+        far = Math.max(w / TALL.w, h / TALL.h),
+        k = far * near,
         ox = w / 2 - 585 * k,
-        oy = h - 706 * k;
+        oy = (h - TALL.h * far) * 0.3 + (DOOR - TALL.y) * far - DOOR * k;
       c.fillStyle = '#150b1f';
       c.fillRect(0, 0, w, h);
       if (im) {
-        c.imageSmoothingQuality = 'high';
-        c.drawImage(im, ox, oy, WIDE * k, 750 * k);
-        const g = c.createLinearGradient(0, Math.max(0, oy) - 2, 0, Math.max(0, oy) + 190 * k);
-        g.addColorStop(0, '#150b1f');
-        g.addColorStop(1, 'rgba(21,11,31,0)');
-        c.fillStyle = g;
-        c.fillRect(0, Math.max(0, oy) - 2, w, 192 * k);
+        c.imageSmoothingQuality = TALL.w * k * c.getTransform().a < im.naturalWidth * 0.55 ? 'high' : 'low'; // `high` is slow, and only needed when the picture gets much smaller
+        c.drawImage(im, ox + TALL.x * k, oy + TALL.y * k, TALL.w * k, TALL.h * k);
       }
+      who?.(ox, oy, k);
+      c.fillStyle = `rgba(22,10,34,${dark})`;
+      c.fillRect(0, 0, w, h);
       this.lamps(c, ox, oy, k, t);
       this.longfire(c, ox, oy, k, t, pow, 6, key);
+      return [ox, oy, k];
+    },
+    /* the flames right in front of whoever sits by the fire: a row of them across the screen, with their feet at y */
+    blaze(c, w, y, size, t, key) {
+      const im = flames(key),
+        n = Math.max(7, Math.round(w / (size * 0.36)));
+      if (!im) return;
+      for (let i = 0; i <= n; i++) {
+        const edge = Math.abs(i / n - 0.5) * 2;
+        flame(
+          c,
+          im,
+          (i / n) * w,
+          y + (i % 2) * size * 0.1,
+          size * (0.62 + 0.3 * edge + 0.16 * S(t * 2.1 + i * 2.3) + (i % 2) * 0.14),
+          t,
+          i,
+        );
+      }
     },
   });
 })();

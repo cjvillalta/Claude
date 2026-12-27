@@ -104,6 +104,7 @@
       box.hidden = false;
       box.classList.remove('gone');
       $('#app').classList.add('telling');
+      U.quiet();
       LF.audio.play('home');
       this.scene();
     },
@@ -130,7 +131,8 @@
       if (b === 'vaka') this.hearth(back);
       box.classList.remove('shown', 'named');
       for (const p of Object.values(shown(q))) new Image().src = `assets/scenes/${p}.webp`;
-      box.classList.toggle('away', !!b);
+      this.away = !!b; // the scene is somewhere else, and its painting fills the screen
+      box.classList.toggle('away', this.away);
       LF.services.track('scene', { id: q.s.id });
       if (all) {
         LF.sail.whole(q.hall);

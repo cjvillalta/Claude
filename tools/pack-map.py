@@ -45,7 +45,7 @@ for f in sorted(glob.glob(f'{SRC}/landmark-*.webp')):
     if newer(f, o):
         im = Image.open(f).convert('RGBA')
         im = im if im.width <= 900 else im.resize((900, round(im.height * 900 / im.width)), Image.LANCZOS)
-        im.save(o, quality=84, method=5, alpha_quality=90)
+        im.save(o, quality=84, method=5, alpha_quality=75)
         print(os.path.basename(f), im.size, os.path.getsize(o) // 1024, 'KB')
 for n in ('ship', 'ship-sail', 'rowboat'):
     if newer(f'{SRC}/{n}.webp', f'{OUT}/{n}.webp'):
@@ -78,7 +78,7 @@ for im, b in zip(items, marks.values()):
 open(f'{OUT}/ship-home.webp', 'wb').write(
     open(f'{ROOT}/tools/marks/ship-home.webp', 'rb').read()
 )  # the ship from the front, for the ride home: ship.py with HEAD = 100 to 180
-sheet.save(f'{OUT}/marks.webp', quality=88, method=5, alpha_quality=92)
+sheet.save(f'{OUT}/marks.webp', quality=88, method=5, alpha_quality=75)
 paper = {}
 for h, n in (
     ('fellsend', 'wolf'),
@@ -156,7 +156,7 @@ def eye():
     fur = fur.convert('RGBA')
     fur.putalpha(a.filter(ImageFilter.GaussianBlur(1.6)))
     fur.alpha_composite(e.resize((100, 66), Image.LANCZOS))
-    fur.save(f'{OUT}/eye.webp', quality=92, method=5, alpha_quality=95)
+    fur.save(f'{OUT}/eye.webp', quality=92, method=5, alpha_quality=75)
     return [v / 2 for v in (box[0], box[1], 100, 66)]
 
 

@@ -100,7 +100,7 @@ def pack(id):
             {a: [round(c) for c in p] for a, p in at.items() if a in ('L', 'R', 'tip', 'head', 'chest')},
         ]
     os.makedirs(OUT, exist_ok=True)
-    sheet.save(f'{OUT}/{id}.webp', quality=QUALITY, method=5, alpha_quality=90)
+    sheet.save(f'{OUT}/{id}.webp', quality=QUALITY, method=5, alpha_quality=75)
     print(f'{id:10} {len(items):3} frames  {W}x{H}  {os.path.getsize(f"{OUT}/{id}.webp") // 1024} KB')
     return (
         {q: v for q, v in d.items() if v}

@@ -388,7 +388,7 @@
     },
     nextNote() {
       clearTimeout(this.noteOut);
-      if (LF.tale?.on) {
+      if (LF.tale?.on || $('#sheet').dataset.quiet) {
         this.noting = false;
         this.hour();
         $('#note').innerHTML = '';
@@ -408,7 +408,14 @@
         `<div class="toast ${pic ? '' : 'plain'}" style="animation-duration:${ms}ms">${pic}<span>${q.html}</span></div>`,
       );
       box.append(t);
+      this.noted = { q, until: performance.now() + ms * 0.5 };
       this.noteOut = setTimeout(() => this.nextNote(), ms);
+    },
+    /* a scene fills the screen: notes wait until it's over, and one that had only just come up comes again. The last Oath of the fight doesn't cross it any more */
+    quiet() {
+      $('#cut').classList.remove('show');
+      if (this.noting && performance.now() < this.noted.until) this.notes.unshift(this.noted.q);
+      this.nextNote();
     },
     title(a, b) {
       const t = $('#title');
@@ -447,6 +454,11 @@
       }
       if (o.hold) s.dataset.hold = 1;
       else delete s.dataset.hold;
+      this.solid = !!o.solid; // nothing of the game can be seen behind it
+      if (o.quiet) {
+        s.dataset.quiet = 1;
+        this.quiet();
+      } else delete s.dataset.quiet;
       const c = d.querySelector('.close');
       if (c) c.onclick = () => this.close();
       return d;
@@ -457,10 +469,16 @@
       s.hidden = true;
       s.innerHTML = '';
       delete s.dataset.hold;
+      delete s.dataset.quiet;
+      this.solid = false;
       const next = this.after;
       this.after = null;
       then?.();
       next?.();
+      if (this.notes.length && !this.noting) this.nextNote();
+    },
+    get hidesAll() {
+      return this.solid || (LF.tale.on && LF.tale.away);
     },
     /* sheets wait for each other too: show this one as soon as nothing else is open */
     later(fn) {

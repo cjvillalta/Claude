@@ -700,7 +700,7 @@
     return got ? { got, ...G.fed(S, S.embers + got) } : null;
   };
   /* how far they get in so many seconds, if the player raises them whenever there's silver and sends them as soon as they'd win. fire: they let it burn down first, and walk the whole way again.
-     It is fought on a copy, one fight at a time. The last value says at which stop they stand by then, and after how many seconds they are past the one where they are stuck. They don't go past the end of a hall */
+     It is fought on a copy, one fight at a time. The last value says at which stop they stand by then, after how many seconds they are past the one where they are stuck, and after how many they have won the hall. They don't go past the end of it */
   G.reach = function* (S, seconds, fire = false) {
     const T = JSON.parse(JSON.stringify(S));
     if (fire) G.rekindle(T);
@@ -721,7 +721,9 @@
         yield;
       }
       G.settleFight(T, rep);
-      s += G.lasts(rep, n, T.stage > n, fast);
+      const took = G.lasts(rep, n, T.stage > n, fast);
+      s += took;
+      if (T.hour.at) T.hour.at -= took * 1000; // the Wolf's Hour runs out meanwhile
       if (!past && T.stage > S.wall) past = s;
       while (G.feed(T));
       G.raiseAll(T);
@@ -733,7 +735,7 @@
       if (G.wouldWin(T)) G.challenge(T);
       yield;
     }
-    return { at: T.wall || T.stage, past };
+    return { at: T.wall || T.stage, past, end: G.unanswered(T) ? s : 0 };
   };
   /* how many seconds go by from one fight to the next. on: they won, and sail to the next stop */
   G.lasts = (rep, n, on, fast) => {
@@ -747,13 +749,21 @@
   /* beaten, and something in the ashes: then it's worth counting what starting over would bring */
   G.mayBurn = S => !!S.wall && S.tries > 0 && (G.ashes(S)?.up || 0) > 0;
   /* both ways, one fight at a time: after how many seconds they are back, and how many stops further that gets them after a while (E.rekindle.ahead) than going on as they are.
-     worth: it gets them further, and whoever beat them doesn't fall in a minute anyway. A player who starts over whenever this says so gets on faster than with any other rule we tried (tools/pace.mjs) */
+     like: how long it takes to get past whoever beat them if they go on as they are, or 0 if it takes longer than that.
+     worth: it gets them further, or to the end of the hall sooner, and whoever beat them doesn't fall in a minute anyway. A player who starts over whenever this says so gets on faster than with any other rule we tried (tools/pace.mjs) */
   G.ahead = function* (S) {
     const { ahead, worth, wait } = E.rekindle,
       fire = yield* G.reach(S, ahead, true),
       like = yield* G.reach(S, ahead),
-      further = fire.at - like.at;
-    return { back: fire.past, further, worth: fire.past > 0 && further >= worth && (!like.past || like.past > wait) };
+      further = fire.at - like.at,
+      sooner = fire.end > 0 && (!like.end || like.end - fire.end > wait);
+    return {
+      wall: S.wall,
+      back: fire.past,
+      like: like.past,
+      further,
+      worth: fire.past > 0 && (further >= worth || sooner) && (!like.past || like.past > wait),
+    };
   };
   G.rekindle = S => {
     const got = G.rekindleGain(S);

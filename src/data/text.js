@@ -31,11 +31,26 @@ LF.text = {
     readyBoss: '{who} falls this time. I’ve counted.',
     readyBosses: '{who} fall this time. I’ve counted.',
   },
+  /* the table of who did what in a fight */
+  deeds: {
+    who: 'Who',
+    dealt: 'Dealt',
+    healed: 'Healed',
+    taken: 'Took',
+    fell: 'Fell',
+    at: '{s} s',
+    show: 'Who did what',
+    last: 'The last fight',
+    won: 'Won after {s} s.',
+    lost: 'Lost after {s} s.',
+  },
   /* the fire burns down, and they start over. {power} is worked out, so it's always right */
   ashes: {
-    first:
-      '<b>There’s a faster way.</b> Let the fire burn down, and raise them as they go. They’re back here in <b>{back}</b>, and in {ahead} they’re <b>{further} further</b> than like this. I’ve counted.',
+    first: '<b>There’s a faster way.</b> {line} I’ve counted.',
     now: 'Let the fire burn down, and raise them as they go. They’re back here in <b>{back}</b>, and in {ahead} they’re <b>{further} further</b> than like this.',
+    /* stuck at the last stop of a hall */
+    last: 'Let the fire burn down, and raise them as they go. {who} {fall} in <b>{back}</b>. Like this it takes <b>{like}</b>.',
+    more: 'more than {time}',
     stop: 'one stop',
     stops: '{n} stops',
     show: 'Show me the fire',
@@ -43,7 +58,7 @@ LF.text = {
     keep: 'Levels and silver go. Heroes, verses, gear, the longfire and your people stay.',
     from: 'They set out again from {place}, and silver counts three times until they’re back where they are now.',
     soon: 'Every {marker} further leaves more in the ashes. When they’re stuck, Kraka counts whether it’s worth it.',
-    none: 'From cairn {n} you can let the fire burn down and start the road again, stronger.',
+    none: 'From {stop} in {hall} you can let the fire burn down and start the road again, stronger.',
     down: 'The fire has burned down',
     left: 'embers in the ashes',
     hall: 'The longfire at Vaka',

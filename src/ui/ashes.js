@@ -95,15 +95,27 @@
     burnNow(S) {
       return !!this.ahead(S)?.worth;
     },
-    /* the count in words: back in four minutes, eleven stops further in fifteen. The real way back takes some 5% longer than the count */
-    aheadWords: sum => ({
-      back: span(sum.back * 1.06),
-      ahead: span(E.rekindle.ahead),
-      further: Math.abs(sum.further) === 1 ? T.ashes.stop : LF.fill(T.ashes.stops, { n: Math.abs(sum.further) }),
-    }),
+    /* the count in words: back in four minutes, eleven stops further in fifteen. The real way back takes some 5% longer than the count.
+       last: they are stuck at the end of a hall. Then there are no stops further, and what counts is how long whoever stands there still stands */
+    aheadWords(sum) {
+      const { boss, place } = LF.cairn(sum.wall),
+        who = boss ? LF.foes[place.boss].name : '',
+        ahead = span(E.rekindle.ahead);
+      return {
+        last: sum.wall % 50 === 0,
+        who,
+        fall: / and /.test(who) ? 'fall' : 'falls',
+        back: span(sum.back * 1.06),
+        like: sum.like ? span(sum.like * 1.06) : LF.fill(T.ashes.more, { time: ahead }),
+        ahead,
+        further: Math.abs(sum.further) === 1 ? T.ashes.stop : LF.fill(T.ashes.stops, { n: Math.abs(sum.further) }),
+      };
+    },
     /* and as Kraka says it. The first time it's news */
     ashesLine(S) {
-      return LF.fill(S.runs ? T.ashes.now : T.ashes.first, this.aheadWords(this.ahead(S)));
+      const w = this.aheadWords(this.ahead(S)),
+        line = LF.fill(w.last ? T.ashes.last : T.ashes.now, w);
+      return S.runs ? line : LF.fill(T.ashes.first, { line });
     },
     toFire() {
       this.room = 'fire';
@@ -120,7 +132,7 @@
           `<div class="ashes"><div class="hall"><canvas></canvas></div>
           <div class="said"><img src="${this.face('kraka')}" alt=""><p>${lines[S.runs % lines.length]}</p></div>
           <div class="panel"><small></small><h2></h2><p></p><div class="more" hidden></div><button class="btn big"></button></div></div>`,
-          { full: true, hold: true },
+          { full: true, hold: true, solid: true },
         ),
         [top, big, sub, more, go] = ['small', 'h2', '.panel p', '.more', '.btn'].map(k => d.querySelector(k)),
         level = () => {

@@ -14,7 +14,7 @@ const PACE =
       }
     : {
         rekindleFrom: 50,
-        rekindle: n => Math.floor(1200 * (n / 100) ** 4),
+        rekindle: n => Math.floor(1200 * (n > 100 ? 1.08 ** (n - 100) : (n / 100) ** 4)), // more and more, or the last hall would be nothing but waiting
         iron: 12,
         marks: 12,
         silver: 1.3,

@@ -62,47 +62,12 @@
       };
     },
 
-    /* a short scene at the door: tap to hear the next line. A line by "*" is what everyone sees */
-    scene(id, lines, done) {
-      const d = this.sheet(
-          `<div class="door"><div class="poster" style="${colours(id)};background-image:url(${card(id)})"><h1>${H[id].name}</h1></div><div class="talk"></div><p class="dim tap">Tap to go on</p></div>`,
-          { full: true, hold: true },
-        ),
-        talk = d.querySelector('.talk');
-      let i = 0;
-      LF.audio.play('home');
-      const step = () => {
-        if (i >= lines.length) {
-          this.close();
-          done?.();
-          return;
-        }
-        const [who, words] = lines[i++],
-          key = who.toLowerCase(),
-          mine = key === id;
-        talk.append(
-          this.el(
-            who === '*'
-              ? `<p class="aside">${words}</p>`
-              : `<p class="${mine ? 'mine' : ''}"><b>${who}</b>${words}</p>`,
-          ),
-        );
-        LF.audio.play('tap');
-        if (i >= lines.length) d.querySelector('.tap').textContent = 'Tap to let them in';
-        talk.scrollTop = 9999;
-      };
-      d.onclick = step;
-      step();
-    },
+    /* the first words at the door, once somebody new has come by feather */
     arrival(id, done) {
-      const S = LF.app.S,
-        A = LF.told.arrivals[id];
-      if (!A) {
-        done?.();
-        return;
-      }
-      const swap = LF.told.arrivals_if_missing.groa_without_dagny;
-      this.scene(id, id === 'groa' && !S.heroes.dagny ? swap : A, done);
+      const lines =
+        id === 'groa' && !LF.app.S.heroes.dagny ? LF.told.arrivals_if_missing.groa_without_dagny : LF.told.arrivals[id];
+      if (lines) LF.tale.play([{ hall: 'door', s: { id, where: 'Vaka', lines } }], done);
+      else done?.();
     },
 
     /* Raid or Settle, once its hall is won */

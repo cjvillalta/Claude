@@ -31,7 +31,7 @@ export default async ({ page, say, shot }) => {
         return 'read';
       }
       if (!$('#sheet').hidden) {
-        const b = $('#sheet .btn.big') || $('#sheet .btn') || $('#sheet .close');
+        const b = $('#sheet .btn.big') || $('#sheet .btn') || $('#sheet .close') || $('#sheet .burn');
         if (read < 6) return 'reading';
         b.click();
         return 'read';

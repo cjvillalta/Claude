@@ -55,7 +55,7 @@ for i in sys.argv[1:] or sorted(got):
     )  # a crown that goes past the top fades out there too
     a[..., 3] = (a[..., 3] * (k * k * (3 - 2 * k))[:, None]).astype(np.uint8)
     a[a[..., 3] < 3] = 0
-    Image.fromarray(a).save(f'{OUT}/{i}.webp', quality=86, method=6, alpha_quality=92)
+    Image.fromarray(a).save(f'{OUT}/{i}.webp', quality=86, method=6, alpha_quality=75)
     print(i, os.path.getsize(f'{OUT}/{i}.webp') // 1024, 'KB')
 have = sorted(os.path.basename(f)[:-5] for f in glob.glob(f'{OUT}/*.webp'))
 open(f'{ROOT}/src/data/people.js', 'w').write(

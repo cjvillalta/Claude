@@ -51,6 +51,10 @@
         },
       };
       for (const b of box.querySelectorAll('[data-do]')) b.onclick = () => does[b.dataset.do]();
+      const d = this.down;
+      this.meter(box, LF.app.fought, '.say', on => {
+        d.wait = Math.max(d.wait, on ? WAIT * 3 : WAIT); // the table takes a while to read
+      });
       box.hidden = false;
       $('#app').classList.add('beaten');
     },
@@ -102,7 +106,7 @@
       }
       d.wait -= dt;
       const i = $('#wall [data-do="earn"] i');
-      if (i) i.style.transform = `scaleX(${Math.max(0, d.wait / WAIT)})`;
+      if (i) i.style.transform = `scaleX(${LF.sums.clamp(d.wait / WAIT, 0, 1)})`;
       return d.wait > 0;
     },
     /* what is missing, and which button is the right one now */

@@ -139,7 +139,8 @@
       p.querySelector('#togate').onclick = () => LF.app.toGate();
     },
     /* ninety seconds are over, or the band is on its back */
-    gateDone(g, out) {
+    /* sum: who did what */
+    gateDone(g, out, sum) {
       const R = W.results,
         line = LF.fill(any(R[!out.was && out.best ? 'first' : out.best ? 'best' : out.down ? 'down' : 'same']), {
           seconds: Math.round(out.seconds),
@@ -152,6 +153,7 @@
         `<div class="pad result"><h2>${g.name}</h2><p class="huge ${out.best ? 'top' : ''}">${short(out.score)}</p><p class="dim small">${out.best ? (out.was ? `Your best was ${short(out.was)}.` : `In ${Math.round(out.seconds)} seconds.`) : `Your best is ${short(out.was)}.`}</p><p class="lead">${line}${out.best && out.was ? `<br>${g.best}` : ''}</p>${pay.length ? `<p class="pay">${pay.map(([k, n]) => `<span>${ico(k)}${num(n)}</span>`).join('')}</p>` : ''}<div class="row"><button class="btn dark grow" data-back>Back to the road</button><button class="btn fire grow" data-again>Go again</button></div></div>`,
         { mid: true, hold: true },
       );
+      this.meter(d.querySelector('.result'), sum, '.row');
       d.querySelector('[data-back]').onclick = () => {
         this.close();
         LF.app.leaveGate();

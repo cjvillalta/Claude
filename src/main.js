@@ -252,11 +252,14 @@
       const C = LF.cairn(S.stage);
       Sc.tau = this.tau;
       Sc.along = (C.step + (this.phase === 'march' ? LF.sums.ease(this.part) : 1)) / 10;
-      if (!LF.sail.covers) {
-        Sc.update(dt, this.phase, this.tau, this.part);
-        Sc.draw();
+      /* behind a painting that fills the screen nothing needs to be drawn. Now and then it is all the same, because that fetches the pictures for what comes next */
+      if (!U.hidesAll || this.frames % 30 === 0) {
+        if (!LF.sail.covers) {
+          Sc.update(dt, this.phase, this.tau, this.part);
+          Sc.draw();
+        }
+        LF.sail.draw();
       }
-      LF.sail.draw();
       U.frame(now / 1000, dt);
       LF.music.tick(now / 1000);
       if (this.talk.length && !paused && (this.talkIn -= dt) <= 0) this.sayNext();
@@ -383,6 +386,7 @@
         C = LF.cairn(n),
         boss = C.boss && C.place.boss,
         out = G.settleFight(S, rep);
+      this.fought = this.kept(rep, n);
       if (S.wall && n < S.wall) S.stage = n; // they earn where they are until the player sends them back to whoever beat them
       this.beat = n;
       this.fresh = out.first;
@@ -442,12 +446,19 @@
           gear: U.gear(this.S, out.named.place, out.named.kind),
         });
     },
-    joined(id) {
-      const h = H[id];
+    /* away: it happened while nobody was looking, so a note is enough */
+    joined(id, away) {
+      const h = H[id],
+        bench = () => {
+          if (!this.S.board[id])
+            U.toast(null, `${h.short} is on the bench. Tap <b>Arrange</b> to give ${h.obj} a place.`);
+        };
       LF.services.track('hero_join', { id });
       LF.saga.write(this.S, `${h.name} joined the band. ${T.joins[id] || ''}`, 'boss');
-      U.toast(id, `<b>${h.name} joins you</b><br>${T.joins[id] || ''}`);
-      if (!this.S.board[id]) U.toast(null, `${h.short} is on the bench. Tap <b>Arrange</b> to give ${h.obj} a place.`);
+      if (away) {
+        U.toast(id, `<b>${h.name} joins you</b><br>${T.joins[id] || ''}`);
+        bench();
+      } else U.later(() => U.meets(id, bench));
     },
     /* Raid or Settle, for the hall that has been won. It is asked until there is an answer, however often the phone goes dark in between */
     ask() {
@@ -530,10 +541,15 @@
       Sc.mile = Sc.world + Sc.AHEAD * (1 - this.lastEase);
       Sc.show(this.battle, { name: LF.home.giant.name, realm: 'utgard', foes: {} }, 2);
     },
+    /* the report of a fight, for the table of who did what */
+    kept(rep, n) {
+      return { rep, n, ids: this.battle.units.filter(u => !u.side && H[u.id]).map(u => u.id) };
+    },
     gateDone() {
       const S = this.S,
         g = this.atGate,
         rep = this.battle.report(),
+        sum = this.kept(rep),
         out = G.giantDone(S, rep);
       out.down = !this.battle.side(0).length;
       this.phase = out.down ? 'lost' : 'won';
@@ -547,7 +563,7 @@
       setTimeout(
         () =>
           U.later(() => {
-            if (this.atGate === g) U.gateDone(g, out);
+            if (this.atGate === g) U.gateDone(g, out, sum);
           }),
         1100,
       );
@@ -886,7 +902,7 @@
         G.takeSpoils(S);
         this.changed();
         U.build();
-        for (const id of news.joined) this.joined(id);
+        for (const id of news.joined) this.joined(id, true);
         for (const k of news.kit) U.toast(null, `<b>${T.loot[k][0]}</b><br>${T.loot[k][1]}`);
         for (const k of news.doors) this.opened(k);
         if (this.ask()) return;

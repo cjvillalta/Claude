@@ -254,7 +254,7 @@
     /* the moving painting of the smithy, or of whichever room is open */
     drawHearth(t, dt) {
       const h = this.hearth;
-      if (h) (h.draw || ROOMS[this.room].draw)(h, t, dt);
+      if (h && !this.hidesAll) (h.draw || ROOMS[this.room].draw)(h, t, dt);
     },
 
     /* ---------- boats: tap somebody on the bench to put them in the first boat with room, tap them again to take them out ---------- */

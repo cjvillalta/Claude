@@ -35,7 +35,7 @@ def lay(items, out, q=84):
         row = max(row, i.height + 4)
     sheet = Image.new('RGBA', (W, y + row), (0, 0, 0, 0))
     [sheet.paste(i, tuple(at[n][:2])) for n, i in items]
-    sheet.save(out, quality=q, method=5)
+    sheet.save(out, quality=q, method=5, alpha_quality=75)
     return at, sheet.size
 
 
@@ -59,7 +59,7 @@ def pack(p):
     for k, q in (('sky', 86), ('disc', 88), ('far', 84), ('ground', 84), ('head', 84)):
         f = f'{SRC}/{p}-{k}.png'
         if os.path.exists(f):
-            Image.open(f).save(f'{OUT}/{p}-{k}.webp', quality=q, method=5)
+            Image.open(f).save(f'{OUT}/{p}-{k}.webp', quality=q, method=5, alpha_quality=75)
     g = Image.open(f'{SRC}/{p}-ground.png').convert('RGBA')
     g.resize((g.width // 5, g.height // 5), Image.BOX).save(f'{OUT}/{p}-ground-far.webp', quality=86, method=5)
     d = dict(
