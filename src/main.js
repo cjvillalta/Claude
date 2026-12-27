@@ -172,6 +172,7 @@
     /* ---------- the road ---------- */
     /* first: nothing came before. back: they lost and fell back. ashore: the boat has just put them on land, close to the board */
     enter(first, back, ashore) {
+      if (this.prize) this.takePrize();
       this.atGate = null;
       U.getUp();
       if (first) LF.sail.stop();
@@ -247,7 +248,7 @@
         S.marks += p.marks;
       }
       Sc.day = LF.sums.clamp(G.hourLeft(S) ? 1 : 0, Sc.day - dt / 4, Sc.day + dt / 4); // the sun takes four seconds, up or down
-      if (!paused) this.advance(dt * sp);
+      if (!paused) this.advance(dt * sp * Sc.slow);
       if (!paused || LF.sail.all) LF.sail.update(LF.sail.phase === 'look' || LF.sail.all ? dt : dt * Math.min(2, sp));
       const C = LF.cairn(S.stage);
       Sc.tau = this.tau;
@@ -260,6 +261,7 @@
         }
         LF.sail.draw();
       }
+      if (this.prize && Sc.slow === 1) this.takePrize();
       U.frame(now / 1000, dt);
       LF.music.tick(now / 1000);
       if (this.talk.length && !paused && (this.talkIn -= dt) <= 0) this.sayNext();
@@ -312,6 +314,14 @@
         const b = this.battle.units.find(u => u.boss);
         if (b) {
           LF.audio.play('boss');
+          if (this.met !== this.S.stage) {
+            // the first time they stand before him, everybody holds still for a second while he is named
+            this.met = this.S.stage;
+            Sc.hold = 1.1;
+            Sc.shakeT = 0.5;
+            Sc.lookAt(Sc.fig(b.uid), 0.06, 1);
+            U.title(...U.nameOf(b.id), 'foe');
+          }
           const w = T.bossBefore[b.id],
             own = w && H[w[0]] && this.S.heroes[w[0]];
           if (w && this.toldAt !== this.S.stage)
@@ -332,12 +342,15 @@
         if (this.battle.swells && !this.atGate && this.battle.t > 50) this.once('anger', () => U.kraka(T.anger));
         if (this.battle.over) this.finish();
       } else if (this.phase === 'won' || this.phase === 'lost') {
-        this.part = Math.min(1, this.part + dt / (this.phase === 'won' ? 0.8 : 1.2));
+        this.part = Math.min(1, this.part + dt / (this.phase === 'lost' ? 1.2 : this.felled ? 1.7 : 0.8));
         if (this.atGate) return;
         if (this.phase === 'lost') {
           // the card stays up until they choose, or for a while
           if (!U.stands(dt / this.speed())) this.fallBack(true);
         } else if (this.part === 1) this.sailOn(dt);
+      } else if (this.phase === 'choice' && this.asks) {
+        this.part = Math.min(1, this.part + dt / 1.7);
+        if (this.part === 1) this.ask();
       }
     },
     /* after a win the boat takes them to the next stop. To ground nobody has won yet it goes only when the player says so; ground they know from before a Rekindling it passes by itself.
@@ -411,17 +424,29 @@
       if (S.wall && n < S.wall) S.stage = n; // they earn where they are until the player sends them back to whoever beat them
       this.beat = n;
       this.fresh = out.first;
+      this.felled = rep.win && boss;
       this.phase = rep.win ? 'won' : 'lost';
       this.part = 0;
       this.tau = this.battle.t;
       LF.services.track(rep.win ? 'stage_clear' : 'stage_fail', { stage: n, seconds: rep.seconds });
       if (rep.win) {
-        LF.audio.play(boss ? 'win' : 'coin');
-        const p = $('.purse svg').getBoundingClientRect(),
-          q = $('#stage').getBoundingClientRect();
-        Sc.loot(p.x - q.x + p.width / 2, p.y - q.y + p.height / 2);
-        U.gain(out.silver);
-        if (out.embers) this.bossDown(boss, out);
+        /* what they get. After the last blow on a boss it waits until time runs on */
+        this.prize = () => {
+          const q = $('#stage').getBoundingClientRect(),
+            [silver, embers] = [...document.querySelectorAll('.purse svg')].map(s => {
+              const p = s.getBoundingClientRect();
+              return [p.x - q.x + p.width / 2, p.y - q.y + p.height / 2];
+            });
+          LF.audio.play(boss ? 'win' : 'coin');
+          Sc.loot(...silver, out.embers && { to: embers, n: out.embers });
+          U.gain(out.silver);
+          if (boss) U.title(U.nameOf(boss)[0], out.choice ? T.hallOpen : T.wayOpen);
+          if (out.embers) this.bossDown(boss, out);
+        };
+        if (boss) {
+          LF.services.haptic('heavy');
+          U.wait(out.embers || 0);
+        } else this.takePrize();
         if (out.fell > 1 && out.moved) U.kraka(any(K.board.won_after_moving_someone));
         for (const id of out.joined)
           if (LF.tale.due(S, n + 1, 'before').some(t => t.s.joins === id)) this.newcomers.push(id);
@@ -432,7 +457,7 @@
         if (!out.choice) this.opened(G.openDoor(S));
         if (out.choice) {
           this.phase = 'choice';
-          setTimeout(() => this.ask(), 900);
+          this.asks = true;
         }
       } else {
         LF.audio.play('lose');
@@ -445,13 +470,17 @@
       }
       U.refresh();
     },
+    takePrize() {
+      const give = this.prize;
+      this.prize = null;
+      give();
+    },
     bossDown(boss, out) {
       const S = this.S,
         w = LF.tale.due(S, out.n, 'after').length ? null : T.bossAfter[boss],
         line = LF.saga.bossDown(boss, S),
         again = LF.cairn(out.n).again;
       LF.services.track('boss_down', { stage: out.n });
-      LF.services.haptic('heavy');
       if (line && !out.choice && !again) LF.saga.write(S, line, 'boss');
       U.toast(
         w && !again && S.heroes[w[0]] ? w[0] : null,
@@ -485,6 +514,7 @@
     ask() {
       const S = this.S,
         hall = G.unanswered(S);
+      this.asks = false;
       if (!hall) return false;
       const n = LF.halls.findIndex(h => h.id === hall) * 50 + 50;
       this.phase = 'choice';

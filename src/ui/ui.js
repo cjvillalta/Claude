@@ -172,7 +172,7 @@
         n = this.down ? this.down.n : won ? A.beat : S.stage,
         C = LF.cairn(n);
       $('#silver').textContent = short(this.shown ?? S.silver);
-      $('#embers').textContent = short(S.embers);
+      $('#embers').textContent = short(Math.max(0, S.embers - (this.owed || 0)));
       $('#place').textContent = A.atGate ? LF.home.giant.name : C.place.name;
       /* on a narrow phone a long name and a full purse meet in the middle: then the line says 'clearing 40' and leaves out 'of 50', or it says only '40' */
       const at = cairnIn(n),
@@ -273,8 +273,16 @@
     gain(n) {
       const p = $('.purse span');
       p.querySelector('em')?.remove();
-      if (n < 1) return;
       this.late = LF.scene.calm ? 0 : 0.5;
+      if (this.owed)
+        setTimeout(
+          () => {
+            this.owed = 0;
+            this.refresh();
+          },
+          LF.scene.calm ? 0 : 1300,
+        );
+      if (n < 1) return;
       if (this.noting) return;
       const em = el(`<em>+${short(n)}</em>`);
       p.append(em);
@@ -283,6 +291,11 @@
         em.remove();
         this.hour();
       }, 1900);
+    },
+    /* a boss has fallen, and nobody has been paid yet: the purse and the embers stay as they are until it comes flying */
+    wait(embers) {
+      this.late = 9;
+      this.owed = embers;
     },
     /* the Wolf's Hour hangs where notes and the silver from a win come, and makes way for both */
     hour() {
@@ -417,12 +430,19 @@
       if (this.noting && performance.now() < this.noted.until) this.notes.unshift(this.noted.q);
       this.nextNote();
     },
-    title(a, b) {
+    /* kind: '' for a place, 'foe' for whoever stands in the way */
+    title(a, b, kind = '') {
       const t = $('#title');
+      t.className = kind;
       t.innerHTML = `<b>${a}</b>${b ? `<span>${b}</span>` : ''}`;
       t.classList.remove('show');
       void t.offsetWidth;
       t.classList.add('show');
+    },
+    /* 'Geri, Odin’s Wolf' and 'Hrym the Shipwright' in two parts. A line never ends inside 'Half-Boat' */
+    nameOf(id) {
+      const [, a, b = ''] = LF.foes[id].name.match(/^(.+?)(?:, (.+)| (the .+))?$/).filter((q, i) => i < 2 || q);
+      return [a.replace(/\S+-\S+/, '<i>$&</i>'), b && b[0].toUpperCase() + b.slice(1)];
     },
     cut(id) {
       const c = $('#cut');

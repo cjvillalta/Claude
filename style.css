@@ -652,15 +652,37 @@ svg {
 .drawn #title {
   top: 15%;
 }
+#title i {
+  font-style: normal;
+  white-space: nowrap;
+}
 #title b {
   display: block;
   font-weight: 900;
-  font-size: 46px;
+  font-size: min(46px, 13vw);
   line-height: 0.95;
   color: #fff6e4;
   -webkit-text-stroke: 5px #2a1430;
   paint-order: stroke fill;
   text-shadow: 0 4px 18px rgba(20, 6, 30, 0.7);
+}
+/* whoever stands in the way is named in front of the band, so that he can be seen himself */
+#title.foe {
+  top: 46%;
+}
+.drawn #title.foe {
+  top: 24%;
+}
+#title.foe.show {
+  animation: foe 2.1s ease-out both;
+}
+#title.foe b {
+  font-size: min(58px, 14vw);
+  color: #ffe2bf;
+  -webkit-text-stroke-color: #5c1322;
+  text-shadow:
+    0 0 26px rgba(255, 96, 40, 0.75),
+    0 4px 18px rgba(20, 6, 30, 0.7);
 }
 #title span {
   display: inline-block;
@@ -2837,6 +2859,24 @@ textarea {
     opacity: 0;
   }
 }
+@keyframes foe {
+  0% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+  11% {
+    opacity: 1;
+    transform: none;
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.07);
+  }
+}
 @keyframes toast {
   0% {
     opacity: 0;
@@ -2870,6 +2910,9 @@ textarea {
 .calm {
   animation-duration: 0.01s !important;
   transition-duration: 0.01s !important;
+}
+.calm #title.foe.show {
+  animation-name: title;
 }
 .calm #title.show,
 .calm .toast,

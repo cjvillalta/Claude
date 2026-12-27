@@ -83,6 +83,8 @@ LF.text = {
     'The Throat': 'A gorge, a frozen river, a warm wind',
     Fellsend: 'A dark hall in a ring of tall pale stones',
   },
+  wayOpen: 'The way is open',
+  hallOpen: 'The hall is open',
   bossBefore: {
     ogmund: ['thyra', 'That’s my ship he’s steering. Ogmund. Ogmund, we’ve landed.'],
     geri: ['yrsa', 'Three winters I’ve tracked him. Nobody told me he was old.'],

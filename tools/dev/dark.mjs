@@ -99,9 +99,13 @@ const win = async () => {
     A.S.settings.speed = 2;
     for (let i = 0; i < 4000 && !['won', 'choice', 'lost'].includes(A.phase); i++) A.advance(0.05);
   });
-  await wait(1300);
-  await tap();
-  await wait(500);
+  // the last blow on a boss takes its time
+  for (let i = 0; i < 25; i++) {
+    await tap();
+    if (await see(() => !LF.tale.on && (LF.sail.open || !document.querySelector('#sheet').hidden))) break;
+    await wait(200);
+  }
+  await wait(300);
 };
 const answer = async w => {
   await page.click(`#sheet [data-c="${w}"]`);

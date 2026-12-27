@@ -30,7 +30,7 @@ const PACE =
       };
 LF.economy = {
   level: { growth: 1.05, every: 10, jump: 1.3, cost: 8, costGrowth: 1.08, bendAt: 12, bend: 2.6 },
-  timing: { march: 2.4, pause: 0.9, limit: 30, clear: 10, trip: 4.1, bossTrip: 7.1, pass: 0.8 }, // seconds. trip: from one win, over the map, to the next march. pass: from fire to fire on ground they know
+  timing: { march: 2.4, pause: 0.9, limit: 30, clear: 10, trip: 4.1, bossTrip: 10, pass: 0.8 }, // seconds. trip: from one win, over the map, to the next march. pass: from fire to fire on ground they know
   // bosses, from Fenrir on: how much harder their side hits every second (hall: the last boss of a hall). From cairn 101 half of every blow
   // reaches whoever stands right beside the hero it hits, from 151 all of it
   anger: { from: 50, each: 1.1, hall: 1.08, half: 101, full: 151 },

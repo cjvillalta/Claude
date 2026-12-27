@@ -121,8 +121,9 @@
         draw(x, true);
         L.key = now;
       }
-      const m = c.getTransform();
-      c.setTransform(1, 0, 0, 1, Math.round(m.e), Math.round(m.f));
+      const m = c.getTransform(),
+        near = m.a / s; // more than 1 when the eye goes closer to a boss
+      c.setTransform(near, 0, 0, near, Math.round(m.e), Math.round(m.f));
       c.drawImage(L.can, -L.x, L.y);
       c.setTransform(m);
     },

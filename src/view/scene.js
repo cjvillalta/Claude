@@ -114,6 +114,7 @@
     snow: [],
     drag: null,
     shakeT: 0,
+    closeUp: null,
     calm: false,
     headUp: 0,
     day: 0,
@@ -195,7 +196,7 @@
     show(battle, place, cairn) {
       this.woke = false;
       this.battle = battle;
-      this.warn = null;
+      this.warn = this.closeUp = null;
       const keep = new Map(),
         was = this.figs;
       this.figs = keep;
@@ -250,8 +251,22 @@
     /* the sheet of a figure, if it has come */
     picture: id => films[id],
 
-    /* time: tau is the fight clock in steps, with fractions. mode: 'march' | 'place' | 'fight' | 'won' | 'lost' */
+    /* the eye goes closer to a boss when he is named and when he falls. near: by how much, till: when it goes back (seconds), last: he is falling, so time almost stands still at first */
+    lookAt(f, near, till, last) {
+      const [x, y] = this.chest(f, 40);
+      this.closeUp = { x, y, near, till, last, t: 0 };
+    },
+    /* how fast time goes. It is less than 1 only for the last blow on a boss */
+    get slow() {
+      const q = this.closeUp;
+      return !q?.last || this.calm ? 1 : Math.min(1, 0.14 + Math.max(0, q.t - 0.5) * 2.2);
+    },
+
+    /* time: tau is the fight clock in steps, with fractions. mode: 'march' | 'place' | 'fight' | 'won' | 'lost' | 'choice' */
     update(dt, mode, tau, part) {
+      if (this.closeUp && (this.closeUp.t += dt * Math.max(1, this.speed * 0.6)) > this.closeUp.till + 0.7)
+        this.closeUp = null;
+      dt *= this.slow;
       this.now += dt;
       this.mode = mode;
       const t = this.now;
@@ -407,7 +422,7 @@
             f.fell += dt;
             m.dead = true;
             if (f.side) {
-              f.alpha = u.riseAt ? 0.3 : clamp(1 - (f.fell - 0.12) * 2.2, 0, 1);
+              f.alpha = u.riseAt ? 0.3 : clamp(1 - (f.fell - 0.12) * (f.boss ? 1.4 : 2.2), 0, 1);
               f.down = Math.min(1, f.down + dt * 4);
             } else {
               f.down = Math.min(1, f.down + dt * 5);
@@ -418,7 +433,7 @@
             f.down = Math.max(0, f.down - dt * 5);
             f.alpha = Math.min(1, f.alpha + dt * 5);
           }
-          if (mode === 'won' && !f.side && !u.dead) {
+          if ((mode === 'won' || mode === 'choice') && !f.side && !u.dead) {
             const k = clamp(part * 1.4, 0, 1);
             f.lift = Math.abs(S(k * Math.PI * 2 + f.seed)) * 6 * (1 - k);
             m.act = 'cheer';
@@ -447,7 +462,7 @@
       }
       for (const q of this.fx) q.t += dt;
       this.fx = this.fx.filter(q => q.t < q.life);
-      if (mode === 'won' || mode === 'lost')
+      if (mode === 'won' || mode === 'lost' || mode === 'choice')
         for (const q of this.shots) {
           q.t0 -= dt * 2.5;
           q.t1 -= dt * 2.5;
@@ -556,19 +571,20 @@
     add(kind, x, y, life, o) {
       if (this.fx.length < 90) this.fx.push(Object.assign({ kind, x, y, life, t: 0 }, o));
     },
-    /* silver jumps out of whoever has fallen, and flies up to the purse. px, py: where the purse is, in css pixels */
-    loot(px, py) {
+    /* silver jumps out of whoever has fallen, and flies up to the purse. px, py: where the purse is, in css pixels. A boss leaves more of it.
+       embers: how many of those he leaves too, and where they go */
+    loot(px, py, embers) {
       if (this.calm) return;
       const [X, Y] = this.toScene(px, py),
         fallen = [...this.figs.values()].filter(f => f.side && f.u?.dead),
         each = clamp(Math.round(13 / (fallen.length || 1)), 2, 6);
       for (const f of fallen)
-        for (let i = 0; i < each; i++) {
+        for (let i = 0; i < (f.boss ? 18 : each); i++) {
           const a = Math.random() * 6.283,
-            far = 12 + Math.random() * 20;
+            far = (12 + Math.random() * 20) * (f.boss ? 1.8 : 1);
           this.fx.push({
             kind: 'silver',
-            t: -Math.random() * 0.14,
+            t: -Math.random() * (f.boss ? 0.4 : 0.14),
             life: 0.7 + Math.random() * 0.16,
             x: f.x,
             y: f.y - 16,
@@ -580,6 +596,27 @@
             a,
           });
         }
+      const boss = embers && fallen.find(f => f.boss);
+      if (!boss) return;
+      const [EX, EY] = this.toScene(...embers.to),
+        n = Math.min(9, embers.n);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 6.283 + 0.4;
+        this.fx.push({
+          kind: 'silver',
+          glows: true,
+          t: -0.5 - i * 0.07,
+          life: 0.95,
+          x: boss.x,
+          y: boss.y - 40,
+          x1: boss.x + Math.cos(a) * 46,
+          y1: boss.y - 44 + S(a) * 26,
+          X: EX,
+          Y: EY,
+          r: 8,
+          a,
+        });
+      }
     },
     /* turn what happened in the fight into sparks, numbers and sounds */
     drain() {
@@ -651,6 +688,12 @@
             if (f.boss) {
               this.shakeT = 0.7;
               snd('heavy', f.x);
+              if (!f.u.riseAt && !this.battle.units.some(u => u.side && u.boss && !u.dead)) {
+                f.flash = 1;
+                this.lookAt(f, 0.1, 0.8, true);
+                this.add('glory', x, y, 1.5, {});
+                this.add('ring', f.x, f.y, 0.9, { col: '#ffd48a', r: 110 });
+              }
             }
           }
         } else if (e.k === 'hole') {
@@ -802,8 +845,19 @@
       c.fillRect(0, 0, this.canvas.width, this.canvas.height);
       const shk = this.calm ? 0 : this.shakeT,
         sx = shk ? S(this.now * 71) * 5 * shk : 0,
-        sy = shk ? S(this.now * 93) * 4 * shk : 0;
-      c.setTransform(s, 0, 0, s, sx * s, sy * s);
+        sy = shk ? S(this.now * 93) * 4 * shk : 0,
+        eye = !this.calm && this.closeUp,
+        z = eye
+          ? 1 + eye.near * ease(Math.min(1, eye.t / 0.22)) * (1 - ease(clamp((eye.t - eye.till) / 0.7, 0, 1)))
+          : 1;
+      c.setTransform(
+        s * z,
+        0,
+        0,
+        s * z,
+        (sx + (eye ? eye.x * (1 - z) : 0)) * s,
+        (sy + (eye ? eye.y * (1 - z) : 0)) * s,
+      );
       c.imageSmoothingQuality = 'high';
       if (LF.place.ready(this.place?.realm)) this.shown = this.place.realm;
       const r = this.shown,
@@ -859,10 +913,22 @@
       for (const q of this.shots) this.shot(c, q);
       this.effects(c, true);
       if (art) this.weather(c);
+      if (z > 1) {
+        // it gets darker around him
+        const g = c.createRadialGradient(eye.x, eye.y, 100, eye.x, eye.y, 460);
+        g.addColorStop(0, 'rgba(20,6,32,0)');
+        g.addColorStop(1, `rgba(20,6,32,${(0.72 * (z - 1)) / eye.near})`);
+        c.fillStyle = g;
+        c.fillRect(-20, -20, W + 40, this.H + 40);
+      }
       for (const f of list)
         if (this.mode === 'fight' || this.mode === 'won' || this.mode === 'lost') this.bars(c, f);
         else if (!f.side && this.mode === 'place') this.tag(c, f);
       this.effects(c, false);
+      if (eye?.last && eye.t < 0.16) {
+        c.fillStyle = `rgba(255,246,224,${0.5 * (1 - eye.t / 0.16)})`;
+        c.fillRect(-20, -20, W + 40, this.H + 40);
+      }
     },
     /* what stands along a painted road: trees and rocks, a cairn at every board, a fire at both its far corners, a gate before a boss. Whatever stands past the board is behind everybody,
      so it is kept as layers, with only the far fires drawn anew between them. The rest goes into `all`, to be sorted in between the fighters. A thing is [how far up the road, draw, does it move] */
@@ -879,7 +945,7 @@
         const Z = this.mile - w + 8.6;
         things.push([Z, x => P.gate(x, r, Z)]);
       }
-      for (const [on, X, Z] of R.cairns(w, this.before, this.mile, this.mode === 'won')) {
+      for (const [on, X, Z] of R.cairns(w, this.before, this.mile, this.mode === 'won' || this.mode === 'choice')) {
         const k = kAt(Z),
           x = xAt(X, Z),
           y = yAt(Z);
@@ -1666,6 +1732,7 @@
     },
     effects(c, low) {
       const T = [
+        'glory',
         'burst',
         'spark',
         'slash',
@@ -1705,6 +1772,31 @@
             c.arc(x, y, r, 0, 7);
             c.fill();
           }
+        } else if (q.kind === 'glory') {
+          // light breaks out of a boss as he falls
+          const R = 100 + 260 * (1 - out ** 3),
+            a = Math.min(1, q.t / 0.02) * out ** 1.3,
+            g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+          g.addColorStop(0, `rgba(255,226,170,${0.55 * a})`);
+          g.addColorStop(0.35, `rgba(255,190,96,${0.36 * a})`);
+          g.addColorStop(1, 'rgba(255,140,60,0)');
+          c.translate(q.x, q.y);
+          c.globalCompositeOperation = 'lighter';
+          c.fillStyle = g;
+          c.beginPath();
+          c.arc(0, 0, R * 0.8, 0, 7);
+          c.fill();
+          c.rotate(q.t * 0.5);
+          c.beginPath();
+          for (let i = 0; i < 14; i++) {
+            const at = (i / 14) * 6.283 + S(i * 5.3) * 0.12,
+              wide = 0.075 + 0.045 * S(i * 2.7),
+              far = R * (i % 2 ? 1 : 0.72);
+            c.moveTo(0, 0);
+            c.lineTo(Math.cos(at - wide) * far, S(at - wide) * far);
+            c.lineTo(Math.cos(at + wide) * far, S(at + wide) * far);
+          }
+          c.fill();
         } else if (q.kind === 'burst') {
           c.globalAlpha = out * 0.75;
           c.fillStyle = q.col;
@@ -1961,6 +2053,24 @@
             r = q.r * (1 - 0.3 * fly),
             turn = 0.25 + 0.75 * Math.abs(Math.cos(q.t * 10 + q.a));
           c.translate(x, y);
+          if (q.glows) {
+            const g = c.createRadialGradient(0, 0, 0, 0, 0, r * 2.4);
+            g.addColorStop(0, 'rgba(255,214,120,.95)');
+            g.addColorStop(0.35, 'rgba(255,140,50,.7)');
+            g.addColorStop(1, 'rgba(255,90,30,0)');
+            c.globalCompositeOperation = 'lighter';
+            c.fillStyle = g;
+            c.beginPath();
+            c.arc(0, 0, r * 2.4, 0, 7);
+            c.fill();
+            c.globalCompositeOperation = 'source-over';
+            c.fillStyle = '#fff3cd';
+            c.beginPath();
+            c.arc(0, 0, r * (0.42 + 0.08 * S(q.t * 30 + q.a)), 0, 7);
+            c.fill();
+            c.restore();
+            continue;
+          }
           for (const [col, w, h, s] of [
             [INK, r * turn + 1.4, r + 1.4, 0],
             ['#eef5f7', r * turn, r, 0],
