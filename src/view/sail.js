@@ -70,6 +70,17 @@
   const CELL = 240,
     FOOT = 224,
     FLOE = [300, 160, 92];
+  /* the icon for what a boss guards, where it has another name */
+  const GUARDED = {
+    ship: 'boat',
+    weapon: 'smithy',
+    orders: 'look',
+    burn: 'ember',
+    lamp: 'hall',
+    place: 'board',
+    hour: 'sun',
+    somebody: 'band',
+  };
   const RIDE = 12,
     CHAINS = { silverdeep: [5, 12, 21, 31] }; // how long the ride home takes, and at which stops the ship is let down to the next lake
   const KEEP = [
@@ -227,7 +238,7 @@
     /* ---------- art ---------- */
     boat() {
       const q = LF.app.S;
-      return q.best >= 10 || q.runs ? 'ship' : 'rowboat';
+      return q.best >= LF.economy.ship || q.runs ? 'ship' : 'rowboat';
     },
     /* the pictures for the crossing after a stage. Asked for early, so the boat is ready the moment the fight is won. After a hall's last boss the next map is needed too */
     needs(stage) {
@@ -315,7 +326,7 @@
         say: way ? [] : this.saying(from, o),
         sayIn: 0.15,
         head: null,
-        boatNow: stage === 10 && o.first && !LF.app.S.runs ? 'rowboat' : this.boat(),
+        boatNow: stage === LF.economy.ship && o.first && !LF.app.S.runs ? 'rowboat' : this.boat(),
         chains: 0,
         stay: !!o.stay,
         pass: o.pass,
@@ -330,6 +341,8 @@
       this.bits = [];
       this.tell('');
       LF.audio.play('sail');
+      const prize = this.stay && !this.then && this.guards(this.base + to);
+      if (prize) this.say.push(['', prize, true]); // only while the ship waits
       const near = t => Math.abs(this.lies(t)[1] - p.y + 200) < 400;
       if (this.stay && this.afloat.some(near))
         LF.app.once('afloat', () => (this.say = [['kraka', LF.home.shelf.hint]])); // the first time, Kraka says what to do
@@ -337,7 +350,7 @@
     /* off to the next stop. What hasn't been said on board yet is said on the way */
     cast() {
       const long = this.from ? (this.boss ? 3.4 : 1.9) : 3,
-        words = this.say.reduce((n, q) => n + this.sayFor(q), 0);
+        words = (this.say = this.say.filter(q => !q[2])).reduce((n, q) => n + this.sayFor(q), 0);
       this.leg(true);
       if (!this.by) this.length = (words ? clamp(words + 0.3, long, this.boss ? 6 : 4) : long) + this.chains;
       if (this.stay) LF.audio.play('sail');
@@ -382,6 +395,21 @@
       this.pass = null;
     },
     /* the button that gives the boat its word, and says where to */
+    /* what the next boss keeps from them, as long as he hasn't fallen */
+    guards(n) {
+      const list = LF.game.guarded(LF.app.S, n);
+      if (!list.length) return '';
+      const T = LF.text.guards,
+        ico = LF.ui.ico,
+        boss = LF.cairn(n).place.boss,
+        [who] = LF.foes[boss].name.split(/, | the /);
+      return `<span class="boss"><canvas width="100" height="100" data-face="${boss}"></canvas><span class="guards"><b>${LF.fill(/ and /.test(who) ? T.many : T.one, { who })}</b>${list
+        .map(([k, v]) => {
+          const p = k === 'named' && LF.pieces[v];
+          return `<u>${ico(p ? p.kind : GUARDED[k] || k)}${p ? p.name : v ? T[k][v] || v : T[k]}</u>`;
+        })
+        .join('')}</span></span>`;
+    },
     offer() {
       const on = this.stay && this.open && !this.looking && this.phase !== 'home',
         b = $('#rivergo'),
@@ -984,12 +1012,14 @@
       if (n.dataset.was === html) return;
       n.dataset.was = html;
       n.innerHTML = html ? `<div>${html}</div>` : '';
+      this.mug = n.querySelector('[data-face]');
       this.cover();
     },
 
     /* ---------- drawing ---------- */
     draw() {
       if (!this.open || !this.w) return;
+      if (this.mug && LF.ui.faceOn(this.mug, this.mug.dataset.face)) this.mug = null; // as soon as his picture has come
       const c = this.c,
         d = this.d,
         W = this.cv.width,

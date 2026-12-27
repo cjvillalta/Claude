@@ -1229,6 +1229,37 @@ def found(i):
     )
 
 
+def magpie(i):
+    '''a magpie scolds: a quick rattle of short harsh notes, the first time seven of them, then four'''
+    many = (7, 4)[i]
+
+    def chak(f0, sec=0.06):
+        t = T(sec)
+        f = f0 * (1.14 - 0.26 * t / sec)
+        p = 2 * np.pi * np.cumsum(f * (1 + 0.06 * white(sec))) / SR
+        tone = sum(g * np.sin(k * p) for k, g in ((1, 0.35), (2, 1), (3, 0.85), (4, 0.4), (5, 0.2)))
+        return top(tone + 0.9 * band(white(sec), 3300, 1.2)) * np.exp(-t / 0.016) * rise(t, 0.0025)
+
+    return short(
+        room(
+            mix(
+                *[
+                    (
+                        chak(hz('D6') * R.uniform(0.98, 1.02)),
+                        0.082 * k + R.uniform(0, 0.007),
+                        0.55 + 0.45 * np.sin(np.pi * (k + 0.8) / (many + 0.6)),
+                    )
+                    for k in range(many)
+                ]
+            ),
+            0.35,
+            0.16,
+            5600,
+        ),
+        0.95 if i == 0 else 0.7,
+    )
+
+
 # ---------- how many of each, how loud (dB, the loudest is 0), and whether its height may vary a little ----------
 ALL = [
     ('hit', hit, 5, -8, 1),
@@ -1281,6 +1312,7 @@ ALL = [
     ('groa', dawn, 2, -8, 0),
     ('woods', woods, 1, -7, 1),
     ('found', found, 1, -7, 1),
+    ('magpie', magpie, 2, -13, 1),
 ]
 
 

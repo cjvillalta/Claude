@@ -222,6 +222,7 @@
     },
   };
   Object.assign(U, {
+    span,
     ROOMS,
     span,
     pic,

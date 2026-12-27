@@ -41,6 +41,7 @@
     wallLeft: 1,
     sameBoard: 0,
     wallBoard: '', // the cairn that beat us, how often, clears since, what it had left
+    goal: null, // { n, from }: what was missing in silver when it did
     ashes: 0, // the fire has burned down, and they haven't set out again yet: the level it had
     bosses: {},
     choices: {},
@@ -58,11 +59,12 @@
     called: {},
     giant: { week: '', now: 0, best: 0, tries: 0 },
     found: {}, // what has been fished out of the rivers, by name
+    retold: {}, // Kraka's tellings, by the boss's stage: how many they have won, where they stood last, how often they've lost since, and how much she has given away
     stars: [], // what is open at home, and how it goes there (home.js)
     paid: [],
     ring: 0, // products handed over, and until when the Ring runs
     draws: 0,
-    tally: { foes: {}, kills: {}, oaths: 0, clears: 0, silver: 0 },
+    tally: { foes: {}, kills: {}, oaths: 0, clears: 0, silver: 0, purses: 0 },
     log: [],
     told: {},
     settings: { sound: true, music: true, calm: false, speed: 1 },
@@ -80,7 +82,7 @@
     Math.min(E.fire.hoursMax, E.fire.hours + E.fire.hoursStep * (S.fire - 1)) +
     G.cubHours(S) +
     (G.ringed(S) ? E.shop.ring.hours : 0);
-  G.places = S => Math.min(E.mostPlaces, E.places + Object.keys(S.choices).length); // a relit hall adds a place at the board, up to seven
+  G.places = S => S.places || Math.min(E.mostPlaces, E.places + Object.keys(S.choices).length); // a relit hall adds a place at the board, up to seven. In a tale there are as many as Kraka says
   G.owned = S => LF.heroOrder.filter(id => S.heroes[id]);
   /* stars come from copies: 3 for two stars, 9 for three, 27 for four */
   G.stars = n => E.stars.at.filter(k => n >= k).length;
@@ -522,6 +524,25 @@
       if (n > 1) S.stage = n - 1;
     }
     out.next = S.stage;
+    return out;
+  };
+  /* what the first win over a boss brings, for the word on the map before the fight: [what, how many or which] */
+  G.guarded = (S, n) => {
+    const C = LF.cairn(n),
+      out = [];
+    if (!C.boss || S.bosses[n]) return out;
+    if (n === E.ship) out.push(['ship']);
+    for (const k of KINDS) if (!S.kit[k] && n >= E.gear.kinds[k].boss) out.push([k]);
+    if (n === E.orders.from) out.push(['orders']);
+    if (n === E.draws.from) out.push(['burn']);
+    if (C.hallBoss && !S.choices[C.hall.id]) {
+      out.push(['lamp']);
+      if (G.places(S) < E.mostPlaces) out.push(['place', G.places(S) + 1]);
+      if (!Object.keys(S.choices).length) out.push(['hour']);
+    }
+    if (LF.pieces[n] && !S.named[LF.pieceFor(n, G.places(S)).key]) out.push(['named', n]);
+    if (Object.values(H).some(h => h.join === n + 1)) out.push(['somebody']);
+    out.push(['feathers', (C.hallBoss ? E.hallBoss : E.boss).feathers]);
     return out;
   };
   /* the first time a boss falls: embers, iron, feathers, and something to carry */
@@ -1081,7 +1102,7 @@
     const f = fresh();
     if (!old || typeof old !== 'object' || !old.heroes || !Object.keys(old.heroes).length) return f;
     let s = { ...f, ...old, v: old.v || 1 };
-    for (const k of ['settings', 'tally', 'jobs', 'hour', 'day', 'doors', 'boats', 'cub', 'giant', 'found'])
+    for (const k of ['settings', 'tally', 'jobs', 'hour', 'day', 'doors', 'boats', 'cub', 'giant', 'found', 'retold'])
       s[k] = { ...f[k], ...old[k] };
     if (!old.day) s.day = { date: dayOf(old.seen || Date.now()), n: 1 };
     if (old.seed === undefined) s.seed = f.seed;

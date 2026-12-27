@@ -45,6 +45,7 @@ LF.economy = {
     hoursStep: 0.25,
     hoursMax: 18,
   },
+  ship: 10, // the stage of whoever holds on to Thyra's ship
   boss: { embers: 5, iron: 160, feathers: 1 },
   hallBoss: { embers: 15, iron: 600, feathers: 3 }, // the first time each falls; iron grows 1% a cairn
   /* begins at half your best; silver counts three times up to the old best */
@@ -110,6 +111,10 @@ LF.economy = {
   forge: { first: 3, again: 1, sea: 0.2, snow: 0.12, soup: 0.2 },
   giant: { seconds: 90, week: { feathers: 2, marks: 20 }, step: 0.25, marks: 5, most: 5, starts: 0.3, swells: 1.03 },
   found: { fights: 3, feathers: 1 }, // what somebody fishes out of the river pays as much as so many fights, and the sixth thing from one river brings a feather
+  /* a magpie flies by with a purse that holds as much as so many fights. from: the first stop where she can come, soon: seconds until she does the first time they have to earn, wall: seconds between two visits while they earn, road: and while they get on */
+  magpie: { fights: 3, from: 12, soon: 7, wall: [26, 40], road: [140, 240] },
+  /* a boss told again (engine/telling.js). marks: for each of the nine tellings the first time it is won, feathers: for the ninth, misses: after so many lost in a row Kraka gives something away */
+  retold: { nine: 9, most: 30, marks: 2, feathers: 1, misses: 3 },
   /* real money, and never a feather for it. The product names have to match the ones in the two stores */
   shop: {
     from: 30,

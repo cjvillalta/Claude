@@ -2,6 +2,22 @@
 LF.fill = (text, slots) => text.replace(/\{(\w+)\}/g, (m, k) => slots[k] ?? m);
 LF.text = {
   anger: 'The longer this takes, the harder they hit. Don’t be long.',
+  /* on the map before a boss who hasn't fallen yet: what the first win brings */
+  guards: {
+    one: '{who} is guarding',
+    many: '{who} are guarding',
+    ship: 'Thyra’s ship',
+    weapon: 'the smithy',
+    armour: 'armour for everyone',
+    keepsake: 'keepsakes',
+    orders: 'orders for the night',
+    burn: 'a fire for feathers',
+    lamp: 'a lamp for Vaka',
+    place: { 6: 'a sixth place', 7: 'a seventh place' },
+    hour: 'an hour of sun',
+    somebody: 'somebody new',
+    feathers: { 1: 'one feather', 3: 'three feathers' },
+  },
   /* the card after a defeat. Kraka has counted, so every number is right */
   beaten: {
     late: 'Time ran out.',
@@ -9,6 +25,7 @@ LF.text = {
     before: 'last time {pc}%',
     need: '<b>{n} more levels each</b>, and it ends the other way.',
     one: '<b>One more level each</b>, and it ends the other way.',
+    togo: '{silver} to go, about {time}',
     have: 'You have the silver for it. Tap <b>All</b>.',
     cap: 'The longfire holds them at level {cap}. Feed it, and they can go on from there.',
     far: 'It takes more than levels. Look at who stands where, and at what they carry.',
@@ -30,6 +47,73 @@ LF.text = {
     ready: 'They’re strong enough for {cairn} now. I’ve counted.',
     readyBoss: '{who} falls this time. I’ve counted.',
     readyBosses: '{who} fall this time. I’ve counted.',
+  },
+  /* the plate at the top while they earn: who is waiting for them, and one of these */
+  goal: {
+    count: 'Kraka is counting',
+    levels: '{n} more levels each',
+    level: 'One more level each',
+    pay: 'You have the silver. Tap All',
+    raise: 'You have the silver. Raise them',
+    move: 'Another line-up wins now',
+    burn: 'Faster through the fire',
+    falls: 'falls this time',
+    fall: 'fall this time',
+    strong: 'They’re strong enough now',
+    cap: 'The fire holds them at {cap}',
+    far: 'It takes more than levels',
+    leave: 'They earn without you as well, only slower. Nobody shows off for an empty chair.',
+  },
+  /* the magpie with the purse. first: when she comes for the first time. caught: when she drops one, one after the other and then now and then */
+  magpie: {
+    first: 'A magpie, and that isn’t her purse. Tap her, and she’ll drop it.',
+    caught: [
+      '{silver}. She’ll want it back.',
+      'That’s the miller’s purse. There’s no mill.',
+      'She says it was a gift.',
+      'Eleven buttons. And {silver} under the buttons.',
+      'I’ve asked her where she gets them. She changed the subject.',
+    ],
+  },
+  /* the buttons and headings when a boss is told again. What Kraka says in a tale is in lines.js, under retold. {who} is the boss, {left} what he had left */
+  retold: {
+    name: 'Told again',
+    nth: [
+      'first',
+      'second',
+      'third',
+      'fourth',
+      'fifth',
+      'sixth',
+      'seventh',
+      'eighth',
+      'ninth',
+      'tenth',
+      'eleventh',
+      'twelfth',
+    ],
+    telling: 'the {nth} telling',
+    short: '{nth} telling',
+    go: 'Tell it',
+    again: 'Stand them again',
+    skip: 'Get to the point',
+    enough: 'Enough for now',
+    road: 'Back to the road', // in its place once they would win there
+    bigger: 'Now bigger',
+    more: 'Tell it bigger still',
+    ask: 'Where did they stand?',
+    /* the silver has come in while she told. Which one: somewhere on the road, a boss, two of them */
+    pay: [
+      'There’s silver enough now. Raise them, and they’re through.',
+      'There’s silver enough now. Raise them, and {who} falls.',
+      'There’s silver enough now. Raise them, and {who} fall.',
+    ],
+    right: '{hero} stands there already. I’d leave it.',
+    lost: '{who} had {left} left',
+    fell: '{who} fell, and so did they',
+    told: ['Told once', 'Told twice', 'Told {n} times'],
+    asFar: 'That line-up carries it to the {nth}.',
+    written: '{who}, told nine times, and bigger every time.',
   },
   /* the table of who did what in a fight */
   deeds: {

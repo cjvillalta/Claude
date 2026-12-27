@@ -126,6 +126,8 @@
   G.foundIn = (S, hall) => G.finds(hall).filter(t => S.found[t.id]).length;
   /* what Kraka writes about it: some of it changes once that hall's question has been answered */
   G.aboutFind = (S, hall, t) => t[S.choices[hall]] || t.line;
+  /* what an ordinary fight pays as far as they have come. A boss pays thirteen times that, and that is for him alone */
+  G.plainFight = S => G.silverFor(S, Math.max(1, S.runBest - (S.runBest && LF.cairn(S.runBest).boss ? 1 : 0)));
   G.fish = (S, hall, id) => {
     const t = G.finds(hall).find(t => t.id === id);
     if (!t || S.found[id]) return null;
@@ -136,7 +138,7 @@
         t,
         hall,
         n,
-        silver: Math.ceil(E.found.fights * G.silverFor(S, Math.max(1, S.runBest))),
+        silver: Math.ceil(E.found.fights * G.plainFight(S)),
         feathers: n === G.finds(hall).length ? E.found.feathers : 0,
         all: Object.keys(L).every(h => G.foundIn(S, h) === G.finds(h).length),
       };
@@ -144,6 +146,14 @@
     S.tally.silver += got.silver;
     S.feathers += got.feathers;
     return got;
+  };
+  /* the purse a magpie drops: a few fights' worth of the stop they are at */
+  G.purse = S => {
+    const silver = Math.ceil(E.magpie.fights * G.silverFor(S, S.stage));
+    S.silver += silver;
+    S.tally.silver += silver;
+    S.tally.purses++;
+    return silver;
   };
 
   /* ---------- the wolf cub ----------

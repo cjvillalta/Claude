@@ -92,6 +92,14 @@
         this.sy = 1 + 0.007 * S(k * 2.3);
         return;
       }
+      if (act === 'brace') {
+        const m = Math.min(1, k / 0.13, (1 - k) / 0.13);
+        this.a = m < 1 ? 'idle1' : 'wind';
+        this.b = m < 1 ? 'wind' : null;
+        this.m = m;
+        this.sy = 1 + 0.035 * S(k * Math.PI);
+        return;
+      }
       if (act === 'sleep') {
         this.a = 'sleep';
         this.sy = 1 + 0.009 * S(k * 1.15);

@@ -15,7 +15,7 @@ A Norse idle RPG. The band fights its way up the last open river while the playe
 | `src/platform` | Saving, sound, and the doors to the phone (`services.js` in a browser, `phone.js` on a phone) |
 | `src/dev` | Test shortcuts. Never in a phone build |
 | `assets` | Pictures and letters |
-| `tools` | Checks, builds, and the tools that pack new art and words |
+| `tools` | Checks, builds, and the tools that pack new art and words. After a change to a boss or a hero, `node tools/tell.mjs` works out anew how Kraka tells the bosses again, and `node tools/pack-mugs.mjs` draws their faces for that page |
 | `phone` | What turns the game into an Android and an iPhone app. The two projects are made fresh for every build and are never edited by hand |
 
 ## Before a build
@@ -31,8 +31,8 @@ These open the game in Chrome by themselves. Pictures land in a folder called `l
 | Command | What it does |
 | --- | --- |
 | `node tools/dev/play.mjs 1 50` | A tireless player. It plays from one stage to another on a fast clock, shuffles the band, presses buttons at random, closes the game in the middle of things, and ends with a fault if the game made an error or forgot something |
-| `node tools/dev/dark.mjs` | The phone goes dark at every awkward moment, for a minute or for a night. No question and no pay may be lost, and nobody sails on without a tap |
-| `node tools/dev/film.mjs boss STAGE=50` | One sheet of pictures of a moment. The other films are places, map, trips, onward (a tap to the next level), newcomer (the first minutes at a human pace), ends (the last moment of a fight), again (starting over), feather (somebody new comes to the fire), oaths (every hero's big move, `WHO=yrsa` for one of them), scenes (the story, line by line), smoke, choices, giants and finds (the small things in the rivers and the shelf they stand on, `TRIP=1` or `SHELF=1`). `W=320 H=568 LARGE=1 CALM=1 SPEED=2` show them on another phone |
+| `node tools/dev/dark.mjs` | The phone goes dark at every awkward moment, for a minute or for a night. No question and no pay may be lost, and nobody sails on without a tap. `dark.mjs 1/4` is the first quarter of it, so that four can run side by side |
+| `node tools/dev/film.mjs boss STAGE=50` | One sheet of pictures of a moment. The other films are places, map, trips, onward (a tap to the next level), newcomer (the first minutes at a human pace), ends (the last moment of a fight), again (starting over), feather (somebody new comes to the fire), oaths (every hero's big move, `WHO=yrsa` for one of them), scenes (the story, line by line), smoke, choices, giants, guards (the map before a boss, and what beating him brings), wall (beaten by a boss, and the wait until the band can beat him), told (Kraka tells of a beaten boss again, `STAGE=60` which one, `ALL=1` for every boss), magpie (she flies over with the purse) and finds (the small things in the rivers and the shelf they stand on, `TRIP=1` or `SHELF=1`). `W=320 H=568 LARGE=1 CALM=1 SPEED=2` show them on another phone |
 | `node tools/dev/minutes.mjs 12` | Twelve minutes of somebody attentive who has never seen the game, with a picture and the time whenever something shows up for the first time. A later run can begin where an earlier one was: `minutes.mjs 30 12` |
 | `node tools/dev/fights.mjs print before.json` | 2,400 fights without a screen. Do it before and after a change to the rules, and `fights.mjs differ` names the stages the change touched |
 | `npm run www`, then `node tools/dev/phone.mjs` | The phone version with a pretend phone behind it: back button, age check, second copy of the save |

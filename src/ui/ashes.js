@@ -65,6 +65,7 @@
   };
 
   Object.assign(U, {
+    minutes: span,
     counted: null, // Kraka's count of both ways, as far as it has come
     /* 1.4 times, twice, 12 times */
     times(v) {
@@ -96,15 +97,16 @@
     burnNow(S) {
       return !!this.ahead(S)?.worth;
     },
-    /* the count in words: back in four minutes, eleven stops further in fifteen. The real way back takes some 5% longer than the count.
+    LATER: 1.06, // the real way back takes some 5% longer than the count
+    /* the count in words: back in four minutes, eleven stops further in fifteen.
        last: they are stuck at the end of a hall. Then there are no stops further, and what counts is how long whoever stands there still stands.
        shows: they are better off before the time is over that she looks ahead */
     aheadWords(sum) {
       const { boss, place } = LF.cairn(sum.wall),
-        who = boss ? LF.foes[place.boss].name : '',
+        who = boss ? this.nameOf(place.boss)[0] : '',
         last = sum.wall % 50 === 0,
         ahead = span(E.rekindle.ahead),
-        time = s => (s ? span(s * 1.06) : LF.fill(T.ashes.more, { time: ahead }));
+        time = s => (s ? span(s * U.LATER) : LF.fill(T.ashes.more, { time: ahead }));
       return {
         last,
         shows: sum.back > 0 && (last ? !sum.like || sum.like > sum.back : sum.further > 0),

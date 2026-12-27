@@ -23,11 +23,13 @@ export const FILES = [
   'data/home',
   'data/finds',
   'data/giants',
+  'data/tellings',
   'engine/battle',
   'engine/tricks',
   'engine/game',
   'engine/home',
   'engine/saga',
+  'engine/telling',
 ];
 export default function load(files = FILES) {
   for (const f of files) {

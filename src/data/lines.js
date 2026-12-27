@@ -151,6 +151,129 @@ LF.lines = {
    "Nobody fell. I’ve had to put the weather in.",
    "Not one of them went down. They’re being unbearable about it."
   ]
+ },
+ "retold": {
+  "opens": "They’ll be a while. Sit down, and I’ll tell you {who} again. Bigger.",
+  "rule": "It’s bigger every time I tell it. Levels, stars and gear don’t count in here. What counts is who stands where.",
+  "each": [
+   "This is how it was. I haven’t touched it.",
+   "I’ve added a hand. Everybody adds a hand.",
+   "This is where people put their spoons down.",
+   "The shadow covers two farms now.",
+   "I’ve stopped saying how tall. I just point up.",
+   "Somebody’s gone to see that the door’s barred.",
+   "The roof’s in the way. We’ll do this one without it.",
+   "There’s no sky left in this one.",
+   "This is as big as I tell it. I’m out of skin.",
+   "I’ve never told it this big. Stay near the door."
+  ],
+  "lost": [
+   "{who} had {left} left. That isn’t how it ends. Move somebody.",
+   "It’s only a tale. Everybody gets up. {who} had {left} left.",
+   "I’ve stopped it there. Nobody wants that ending. {left} to go.",
+   "That’s not what happened. I’ll start again when you’ve moved somebody.",
+   "{left} left. They’ve all gone quiet in here. Once more, from the beginning."
+  ],
+  "won": [
+   "That’s how it goes. Hold on, I’ll make it bigger.",
+   "They liked that. I’m putting more on.",
+   "Somebody at the back says it was bigger than that. All right, then.",
+   "Nobody’s gone to bed. I’ll have to go on.",
+   "That made the bowls jump. I’m keeping that in."
+  ],
+  "nine": [
+   "That’s as big as it goes. Now I’ll tell you the small part.",
+   "Nine, and it doesn’t get any bigger. So here’s what I left out.",
+   "That’s all of it, except for the one thing I didn’t tell you."
+  ],
+  "beyond": [
+   "I’ve never told that one. I’m writing as fast as I can.",
+   "That one isn’t mine. I’ve put it down as yours.",
+   "I know how all of these end. I didn’t know this one."
+  ],
+  "stood": "When I tell it, {hero} stands there.",
+  "bosses": {
+   "10": {
+    "guests": "Hakon wasn’t there. It was a cold beach, and I’ve given them a table to stand behind.",
+    "left": "His hands wouldn’t open, so Thyra sang to him. He’d always told her he liked it. That’s how I know they were friends."
+   },
+   "20": {
+    "guests": "Yrsa says Bersi wasn’t there. He was. I’ve put Ingolf and Groa in, to keep the peace.",
+    "left": "He only ate half. He put some in Freki’s bowl, and left a bit on the rim for the raven. He always did."
+   },
+   "30": {
+    "guests": "A king should have a full bench. Thyra and Yrsa got up, and three others sat down.",
+    "left": "He asked Ragna once more, very quietly, if it was pity. She said no, and that it had been close."
+   },
+   "40": {
+    "guests": "Ingolf wasn’t there. He knows about calling and nobody coming, so I’ve let him go to her.",
+    "left": "Her arm wouldn’t come down, after nine years. So Jorunn held it up for her, all night, until it would."
+   },
+   "50": {
+    "guests": "Yrsa’s asked not to be in this one. I know why, so I didn’t ask. Ingolf has her watch.",
+    "left": "While they stood there the wolf asked how the last one had managed with only the one hand. Bersi held his up, and showed him."
+   },
+   "60": {
+    "guests": "Bersi’s not in it. He knows the word, and he’d say it in the first verse.",
+    "left": "Jorunn was right, it was tired. She left half her loaf by the hole in the ice. In the morning there was a fish there."
+   },
+   "70": {
+    "guests": "It’s a family matter. Bersi and Yrsa found something to do at the other end of the ship.",
+    "left": "The name he was shouting was the one he had for her at home. I know what it is. I’ve been told what happens if I write it down."
+   },
+   "80": {
+    "guests": "Eldrid wasn’t there. A whole shipyard, and nobody sent for her. I’ve put that right.",
+    "left": "Nobody had ever told him how his first ship sailed. Thyra saw it come in, the day it all ended. She told him it flew."
+   },
+   "90": {
+    "guests": "Hakon wasn’t there. He and Kolbein would still be at it now. After you. No, after you.",
+    "left": "Twenty-two winters ago somebody came to his door, and he was slow getting up. They’d gone. He could still draw the footprints."
+   },
+   "100": {
+    "guests": "Groa wasn’t there. Nine years of holding on like that, and nobody had sent for a midwife.",
+    "left": "She had both hands full for nine years, and her hair was combed. The drowned did it for her. They took turns."
+   },
+   "110": {
+    "guests": "Sixteen hands in this one. There were eleven that night. All he ever needed was a third.",
+    "left": "Bersi couldn’t lift a spoon for two days after that stone. He told everybody he wasn’t hungry."
+   },
+   "120": {
+    "guests": "I’ve had to keep Jorunn out. With her there it’s one hug, and everybody goes to bed.",
+    "left": "The hollow in her back was lined with moss. She’d done it years before, in case anybody ever asked to come in."
+   },
+   "130": {
+    "guests": "Ingolf wasn’t there. It’s never met him, because he doesn’t sleep. I’ve introduced them.",
+    "left": "Ragna knew it was there. Nine years it had sat on the end of her bed, waiting for her to drop off. She says it was company."
+   },
+   "140": {
+    "guests": "Nobody’s the brightest in here, not even Skeggi. Hati goes for whoever hits hardest.",
+    "left": "The runt put his head out of the coil of rope and yapped. That’s why the wolf went round them. It wasn’t anything we did."
+   },
+   "150": {
+    "guests": "Dagny’s stayed out of it. She’s been spoken to about those keys, and once was enough.",
+    "left": "I said there were three shirts on that line. There were six. One of them had no arms, and it went on for miles."
+   },
+   "160": {
+    "guests": "There was a wedding table that night, and no Hakon. I’ve never been happy with that.",
+    "left": "There were two cups on the wedding table, and one had been used. It wasn’t his. Jorunn went all the way back to tell him."
+   },
+   "170": {
+    "guests": "I’ve put Hakon in. Somebody should get to that cup before Jorunn does.",
+    "left": "Their friend knew everything, so he knew why they’d asked him to supper. He went, and he took a loaf."
+   },
+   "180": {
+    "guests": "Hakon again. He’s heard how long the pike is, and he’s gone to look at his pans.",
+    "left": "Thyra offered him a ring of hers. She’s got three, and nobody’s ever asked for one back. He was very nice about it."
+   },
+   "190": {
+    "guests": "Skeggi wasn’t there. He’s had a look at the neck, and he says it’ll grow back.",
+    "left": "He’d put his head on the wrong way round on purpose. Like that, he could sit still and see his brother’s door."
+   },
+   "200": {
+    "guests": "Everybody’s in this one. They all say they were there, and tonight they’re right.",
+    "left": "I said the fish bones on that flat stone were old. One lot wasn’t. He’d gone on leaving his brother’s dinner there."
+   }
+  }
  }
 };
 /* lines that only fit in one hall */

@@ -318,8 +318,143 @@ svg {
   background: var(--glow);
   transform-origin: 0 0;
 }
+/* while they earn: who is waiting for them, what is missing, and how long that takes. The Wolf's Hour needs its place on the right */
+#goal,
+#tell {
+  --plate: min(74%, 236px);
+}
+#hour:not([hidden]) ~ :is(#goal, #tell) {
+  --plate: min(60%, 214px);
+}
+#goal {
+  position: absolute;
+  left: 10px;
+  top: calc(45px + var(--safe-t));
+  width: var(--plate);
+  display: grid;
+  grid-template: 'face name time' auto 'face word word' auto / 38px 1fr auto;
+  align-content: center;
+  column-gap: 8px;
+  height: 46px;
+  padding: 0 9px 6px 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--line);
+  text-align: left;
+  line-height: 1.12;
+}
+#goal[hidden] {
+  display: none;
+}
+#goal.low {
+  top: calc(80px + var(--safe-t));
+}
+#goal canvas {
+  grid-area: face;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 42px;
+  height: 42px;
+}
+#goal b {
+  grid-area: name;
+  font-weight: 800;
+  font-size: 15.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#goal em {
+  grid-area: time;
+  white-space: nowrap;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 14px;
+  color: #ffd98c;
+  font-variant-numeric: tabular-nums;
+}
+#goal span {
+  grid-area: word;
+  font-size: 13.5px;
+  color: #e8d9e2;
+  white-space: nowrap;
+}
+#goal > i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  background: rgba(10, 4, 16, 0.55);
+}
+#goal > i[hidden] {
+  display: none;
+}
+#goal u {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#eaf6fb, #8fb4c8);
+  transform-origin: 0 0;
+  transition: transform 0.5s ease-out;
+}
+#goal.pay u,
+#goal.move u {
+  background: linear-gradient(#ffe9a8, #e0a03a);
+}
+#goal.burn {
+  box-shadow:
+    inset 0 0 0 1px #ff9d4c,
+    0 0 12px rgba(255, 130, 50, 0.4);
+}
+#goal.burn span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: #ffb673;
+}
+#goal.ready {
+  background: var(--cream);
+  color: #3a1d22;
+}
+#goal.ready span,
+#goal.ready em {
+  color: inherit;
+}
+/* over an open drawer the board is small, and so is the plate: the face, what is missing, and the time */
+.drawn #goal {
+  grid-template: 'face word time' 1fr / 22px auto auto;
+  align-items: center;
+  width: max-content;
+  height: 28px;
+}
+.drawn #goal b {
+  display: none;
+}
+.drawn #goal.ready {
+  grid-template: 'face name word' 1fr / 22px auto auto;
+  column-gap: 5px;
+}
+.drawn #goal.ready canvas + b {
+  display: block;
+  margin-left: 3px;
+  font-size: 13.5px;
+}
+.drawn #goal canvas {
+  width: 25px;
+  height: 25px;
+}
+.drawn #goal > i {
+  height: 3px;
+}
+#goal.ready u {
+  background: linear-gradient(#ffb84e, #d9701f);
+}
 #hour {
   position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
   right: 10px;
   top: calc(44px + var(--safe-t));
   padding: 2px 10px 3px;
@@ -329,6 +464,20 @@ svg {
   font-weight: 700;
   font-size: 13px;
   transition: opacity 0.2s;
+}
+#hour[hidden] {
+  display: none;
+}
+@media (max-width: 340px) {
+  #hour {
+    right: 7px;
+    padding: 2px 7px 3px;
+    gap: 3px;
+    font-size: 12px;
+  }
+}
+#boss:not([hidden]) ~ #hour {
+  top: calc(80px + var(--safe-t));
 }
 /* a note lies in the same place */
 #hour.under {
@@ -419,6 +568,10 @@ svg {
 .chip.hot {
   background: var(--red);
 }
+/* the way back to the road fills up as the silver comes in */
+#leave {
+  background-image: linear-gradient(90deg, rgba(235, 192, 110, 0.32) calc(var(--part, 0) * 100%), transparent 0);
+}
 /* the way back to whoever beat them. Red once the fight would be won */
 .chip.ready {
   background: var(--red);
@@ -462,7 +615,7 @@ svg {
 .telling #wall * {
   pointer-events: none;
 }
-#wall .how {
+:is(#wall, .told) .how {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -470,12 +623,12 @@ svg {
   gap: 1px 10px;
   line-height: 1.1;
 }
-#wall .how b {
+:is(#wall, .told) .how b {
   font-weight: 800;
   font-size: 19px;
   color: #fff6e6;
 }
-#wall .how span {
+:is(#wall, .told) .how span {
   flex: none;
   font-size: 14px;
   font-weight: 600;
@@ -514,7 +667,7 @@ svg {
 .result.counts .pay {
   display: none;
 }
-#wall .bar {
+:is(#wall, .told) .bar {
   position: relative;
   height: 9px;
   margin: 6px 0 9px;
@@ -523,13 +676,13 @@ svg {
   background: #160b1c;
   box-shadow: 0 0 0 1px rgba(235, 192, 110, 0.6);
 }
-#wall .bar i {
+:is(#wall, .told) .bar i {
   display: block;
   height: 100%;
   border-radius: 3px;
   background: linear-gradient(#ff8a6e, #c93b34);
 }
-#wall .bar u {
+:is(#wall, .told) .bar u {
   position: absolute;
   top: -2px;
   bottom: -2px;
@@ -538,21 +691,21 @@ svg {
   border-radius: 1px;
   background: var(--glow);
 }
-#wall .say {
+:is(#wall, .told) .say {
   display: flex;
   gap: 10px;
   align-items: flex-start;
   font-size: 16px;
   line-height: 1.17;
 }
-#wall .say img {
+:is(#wall, .told) .say img {
   flex: none;
   width: 44px;
   height: 44px;
   border-radius: 10px;
   object-fit: cover;
 }
-#wall .say p {
+:is(#wall, .told) .say p {
   text-wrap: pretty;
 }
 #wall .need {
@@ -652,10 +805,6 @@ svg {
 .drawn #title {
   top: 15%;
 }
-#title i {
-  font-style: normal;
-  white-space: nowrap;
-}
 #title b {
   display: block;
   font-weight: 900;
@@ -708,6 +857,12 @@ svg {
 #boss:not([hidden]) ~ #note {
   top: calc(80px + var(--safe-t));
 }
+#goal:not([hidden]) ~ #note {
+  top: calc(96px + var(--safe-t));
+}
+#goal.low:not([hidden]) ~ #note {
+  top: calc(131px + var(--safe-t));
+}
 .toast {
   display: flex;
   align-items: center;
@@ -722,6 +877,11 @@ svg {
   font-size: 15px;
   line-height: 1.14;
   animation: toast 4.2s both;
+}
+.toast span,
+#rivernote span,
+#rivernote i {
+  text-wrap: pretty;
 }
 .toast img,
 .toast .face {
@@ -969,6 +1129,59 @@ svg {
   font-weight: 600;
   color: var(--ash);
 }
+/* the face of whoever is waiting there */
+#rivernote .boss {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#rivernote canvas {
+  flex: none;
+  width: 50px;
+  height: 50px;
+  border-radius: 11px;
+  background: rgba(255, 233, 189, 0.1);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+@media (max-width: 350px) {
+  #rivernote canvas {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .large #rivernote canvas {
+    display: none;
+  }
+}
+#rivernote .guards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  padding: 0 2px 0 6px;
+}
+.guards b {
+  flex: 1 0 100%;
+  text-align: center;
+}
+#rivernote .guards b {
+  margin: 0;
+}
+.guards u {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+}
+.guards svg {
+  font-size: 18px;
+  color: var(--gold);
+}
+.large #rivernote .guards {
+  gap: 1px 12px;
+  padding: 0;
+  font-size: 17.5px;
+}
 #rivernote em {
   display: block;
   margin-top: 5px;
@@ -1136,7 +1349,8 @@ svg {
 .q.every svg {
   font-size: 16px;
 }
-.q.every.call {
+.q.every.call,
+#all.call {
   animation: call 1.6s 6;
 }
 .q.every[disabled] {
@@ -3486,6 +3700,7 @@ body.calm #tale {
 #app.telling #note,
 #app.telling #title,
 #app.telling #boss,
+#app.telling #goal,
 #app.telling #hour {
   opacity: 0;
   pointer-events: none;
@@ -4207,4 +4422,233 @@ a.btn {
 }
 #speed::after {
   inset: -12px -2px -8px -10px;
+}
+
+/* ---------- told again (ui/retold.js) ---------- */
+/* the book next to the plate, while the band earns */
+#tell {
+  position: absolute;
+  left: calc(16px + var(--plate));
+  top: calc(45px + var(--safe-t));
+  width: 40px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--line);
+  color: #ffd98c;
+}
+#tell::after {
+  content: '';
+  position: absolute;
+  inset: -4px -6px -6px -3px;
+}
+#tell svg {
+  font-size: 23px;
+}
+#tell.call {
+  animation: call 1.4s infinite;
+}
+#goal.low ~ #tell {
+  top: calc(80px + var(--safe-t));
+}
+/* the silver is there: enough of the tale */
+.told [data-back].call {
+  animation: call 1.4s infinite;
+}
+/* a face for every boss they have beaten */
+.mug {
+  display: block;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: #2e1b3a url(assets/faces/bosses.webp) calc(var(--col) * 25%) calc(var(--row) * 100% / 3) / 500% 400%;
+  box-shadow:
+    0 0 0 2px rgba(235, 192, 110, 0.65),
+    0 3px 8px rgba(10, 4, 16, 0.5);
+}
+.mugs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  gap: 11px 6px;
+  margin-top: 11px;
+}
+.mugs button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+.whole .mug,
+.told .mug {
+  box-shadow:
+    0 0 0 3px #ffd272,
+    0 0 14px 2px rgba(255, 176, 70, 0.6);
+}
+.mugs .busy .mug {
+  animation: call 0.9s infinite;
+}
+.mugs b {
+  max-width: 100%;
+  font-size: 13.5px;
+  line-height: 1.05;
+  font-weight: 700;
+  text-align: center;
+}
+.mugs em {
+  position: absolute;
+  top: -4px;
+  right: 1px;
+  min-width: 21px;
+  padding: 1px 5px 2px;
+  border-radius: 11px;
+  background: var(--cream);
+  color: #3a1d22;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.flames {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+.flames i {
+  width: 4.5px;
+  height: 7px;
+  border-radius: 50% 50% 50% 50% / 70% 70% 35% 35%;
+  background: rgba(247, 235, 215, 0.24);
+}
+.flames i.lit {
+  background: linear-gradient(#ffe08a, #f0792e);
+}
+/* while she tells: what she says, below the board */
+.hers {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.hers img {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  box-shadow: 0 0 0 1px rgba(235, 192, 110, 0.7);
+}
+.hers p {
+  max-width: 250px;
+  font-size: 16.5px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+#road i.none {
+  visibility: hidden;
+}
+/* where somebody stands when she tells it */
+#spots i {
+  position: absolute;
+  width: 42px;
+  height: 42px;
+  margin: -21px;
+  border-radius: 50%;
+  background-position: center 30%;
+  background-size: cover;
+  opacity: 0.85;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 2px #ffd272,
+    0 0 0 5px rgba(42, 20, 48, 0.55),
+    0 0 14px 4px rgba(255, 196, 90, 0.55);
+}
+/* told by the fire: warm at the bottom, dark in the corners */
+.retold #stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 120% 60% at 50% 112%, rgba(255, 150, 60, 0.42), transparent 70%),
+    radial-gradient(ellipse 78% 62% at 50% 46%, transparent 62%, rgba(30, 8, 24, 0.78) 118%);
+}
+/* the card afterwards */
+.result.told {
+  position: relative;
+}
+.told .mug {
+  width: 92px;
+  height: 92px;
+  margin: 2px auto 10px;
+}
+.told .flames {
+  gap: 4px;
+  margin: 9px 0 12px;
+}
+.told .flames i {
+  width: 25px;
+  height: 25px;
+  background: none;
+  font-size: 25px;
+  line-height: 0;
+}
+.told .flames i:not(.lit) {
+  filter: grayscale(1) brightness(0.75);
+  opacity: 0.4;
+}
+.told .flames i[style] {
+  animation: catch 0.5s var(--late) backwards;
+}
+@keyframes catch {
+  0% {
+    transform: scale(0.4);
+    filter: brightness(0.4) saturate(0);
+  }
+  60% {
+    transform: scale(1.5);
+    filter: brightness(1.5);
+  }
+}
+.calm .told .flames i[style] {
+  animation: none;
+}
+.told .lead {
+  margin: -4px 0 12px;
+  font-weight: 700;
+}
+.told .how,
+.told .say {
+  text-align: left;
+}
+#sheet .told .say {
+  align-items: center;
+  margin-bottom: 14px;
+}
+/* a name of two parts stays together (U.nameOf) */
+i.one {
+  font-style: normal;
+  white-space: nowrap;
+}
+.told .more {
+  margin: 0 0 14px;
+  padding: 11px 13px 13px;
+  border-radius: 12px;
+  background: rgba(20, 10, 26, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(235, 192, 110, 0.35);
+  font-size: 17.5px;
+  line-height: 1.22;
+  text-wrap: pretty;
+}
+.told .ask {
+  width: 100%;
+  margin-bottom: 9px;
+}
+#sheet .told.counts :is(.how, .bar, .say, .more, .ask) {
+  display: none;
 }

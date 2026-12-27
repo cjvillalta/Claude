@@ -1,5 +1,5 @@
 /* play.mjs [first stage] [last stage] [seconds] [chance]: a tireless player. It plays the real game in a real browser with a clock of its own, some hundred times faster than life:
-   puts the band on the board, taps through the scenes, answers the big questions, looks into every tab and presses whatever button is there. Now and then it shuffles the band, puts the phone away for hours, starts over or goes to the gate, and sometimes the phone closes the game in the middle of whatever it was doing.
+   puts the band on the board, taps through the scenes, answers the big questions, looks into every tab and presses whatever button is there. Now and then it shuffles the band, puts the phone away for hours, starts over, goes to the gate or lets Kraka tell of a boss again, and sometimes the phone closes the game in the middle of whatever it was doing.
    The foes are made weaker, so that it gets on. A player who starts further on has every hero. chance: a number that decides what it presses, so the same number always plays the same way.
    It ends with a fault when the game threw an error, asked for a file that isn't there, forgot a question or a night's pay, showed a map that doesn't fill the screen, or got stuck. W=360 H=640, LARGE=1, CALM=1: another screen, larger text, less movement */
 import path from 'path';
@@ -24,6 +24,7 @@ const settle = async (first, chance, so) => {
   await page.evaluate(sitDown, { first, chance, so, large: !!E.LARGE, calm: !!E.CALM });
 };
 const sitDown = ({ first, chance, so, large, calm }) => {
+  Object.assign(LF.economy.magpie, { road: [6, 15], wall: [4, 9] }); // she comes ten times as often as in life
   V.step(1500);
   const A = LF.app,
     S = A.S,
@@ -43,6 +44,9 @@ const sitDown = ({ first, chance, so, large, calm }) => {
       shuffled: 0,
       closed: 0,
       fished: 0,
+      caught: 0,
+      tales: 0,
+      told: 0,
     }),
     pressed = (window.pressed = new Set(so?.pressed));
   let seed = (chance * 7919) % 233280;
@@ -91,6 +95,7 @@ const sitDown = ({ first, chance, so, large, calm }) => {
   count(M, 'trip', 'trips');
   count(LF.tale, 'play', 'scenes', l => l?.length);
   count(A, 'enter', 'lost', (_, back) => back);
+  count(U, 'toldCard', 'told', (q, out) => out.win);
   if (first > 1 && !so) {
     LF.tale.end();
     for (let n = 1; n < first; n++) {
@@ -154,17 +159,29 @@ const sitDown = ({ first, chance, so, large, calm }) => {
         return;
       }
       if (r < 0.6) {
-        document.elementFromPoint(innerWidth / 2, innerHeight * 0.4).click();
+        document
+          .elementFromPoint(innerWidth / 2, innerHeight * 0.4)
+          .dispatchEvent(new MouseEvent('click', { bubbles: true }));
         return;
       }
       press(any([...document.querySelectorAll('#sheet button')].filter(b => seesIt(b) && !NEVER.test(b.textContent))));
       return;
     }
-    if (A.atGate) {
-      if (luck() < 0.02) A.leaveGate();
+    if (A.apart && luck() < 0.02) {
+      A.leave();
+      return;
+    }
+    if (A.atGate) return;
+    if (A.tale && A.phase !== 'place') {
+      press($(luck() < 0.8 ? '#point' : '#anew'));
       return;
     }
     if (A.phase !== 'place') {
+      if (luck() < 0.012 && G.tellings(S).length) {
+        seen.tales++;
+        A.toTale(any(G.tellings(S)));
+        return;
+      }
       if (luck() < 0.012 && S.doors.giant) {
         seen.gate++;
         A.toGate();
@@ -192,14 +209,15 @@ const sitDown = ({ first, chance, so, large, calm }) => {
     for (const id in S.heroes)
       if (luck() < 0.3) S.heroes[id].lv = Math.max(S.heroes[id].lv, Math.min(G.cap(S), S.best + 6));
     if (A.phase === 'place') {
+      const P = A.band;
       if (first > 1 && luck() < 0.7) {
         seen.shuffled++;
-        for (const id in S.board) if (luck() < 0.5) G.place(S, id);
-        for (let i = 0; i < 9; i++) G.place(S, any(G.owned(S)), [Math.floor(luck() * 3), Math.floor(luck() * 5)]);
+        for (const id in P.board) if (luck() < 0.5) G.place(P, id);
+        for (let i = 0; i < 9; i++) G.place(P, any(G.owned(P)), [Math.floor(luck() * 3), Math.floor(luck() * 5)]);
         A.replaced();
       }
-      if (!Object.keys(S.board).length) {
-        G.place(S, G.owned(S)[0], [1, 2]);
+      if (!Object.keys(P.board).length) {
+        G.place(P, G.owned(P)[0], [1, 2]);
         A.replaced();
       }
       if (U.look) {
@@ -208,6 +226,20 @@ const sitDown = ({ first, chance, so, large, calm }) => {
       }
       $('#go')?.click();
       return;
+    }
+    // the magpie, once she is where a finger can reach her
+    if (LF.magpie.fly && luck() < 0.5) {
+      const cv = $('#scene'),
+        b = cv.getBoundingClientRect(),
+        [x, y] = LF.scene.toScreen(...LF.magpie.at),
+        at = { clientX: b.left + x, clientY: b.top + y, pointerId: 1, bubbles: true },
+        n = S.tally.purses;
+      if (x > 8 && x < b.width - 8 && document.elementFromPoint(at.clientX, at.clientY) === cv) {
+        for (const e of ['pointerdown', 'pointerup']) cv.dispatchEvent(new PointerEvent(e, at));
+        if (S.tally.purses > n) seen.caught++;
+        else S.forgot = `can’t catch the magpie (${A.phase})`;
+        return;
+      }
     }
     // whatever floats where a finger can reach it
     if (M.open && ['wait', 'look'].includes(M.phase) && luck() < 0.6)

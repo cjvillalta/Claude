@@ -64,6 +64,7 @@
       const road = ROAD[LF.cairn(S.stage).hall.id],
         t = LF.tale.on && LF.tale.now;
       if (t) return HOME.includes(t.s.where) ? 'vaka' : road;
+      if (A.tale) return A.phase === 'place' ? 'vaka' : 'boss'; // they are sitting at home, until she gets to him
       if (
         A.atGate ||
         (!A.tales?.length && ['march', 'fight', 'place'].includes(A.phase) && A.battle?.units.some(u => u.boss))

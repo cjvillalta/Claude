@@ -1,6 +1,6 @@
 /* plays the game like an attentive player, without a screen, and prints how long each boss took.
    They start over whenever Kraka would tell them to. The clock counts the trips over the map too, but nobody who stops to look.
-   node tools/pace.mjs [minutes] [-v every fight] [-gear leave gear out] [-draw leave draws out] [-settle] [-find leave what floats in the river] [-stay never start over] [-full pace of the stores] */
+   node tools/pace.mjs [minutes] [-v every fight] [-gear leave gear out] [-draw leave draws out] [-settle] [-find leave what floats in the river] [-bird never look up when the magpie comes] [-tell never sit down with Kraka] [-stay never start over] [-full pace of the stores] */
 import load from './load.mjs';
 const LF = load(),
   G = LF.game,
@@ -30,6 +30,34 @@ const worth = () => {
     if (done) return value.worth;
   }
 };
+/* they catch the magpie every time. She comes more often while they earn behind somebody */
+let bird = 0,
+  earning = null;
+const magpie = () => {
+  const M = E.magpie,
+    now = !!S.wall && S.stage < S.wall,
+    next = ([a, b]) => (a + b) / 2 + 3.6;
+  if (now !== earning) {
+    bird = clock + (now && !S.tally.purses ? M.soon : next(now ? M.wall : M.road));
+    earning = now;
+  }
+  if (clock < bird || !(now || (S.best >= M.from && !LF.cairn(S.stage).boss))) return;
+  G.purse(S);
+  bird = clock + next(now ? M.wall : M.road);
+};
+/* while they earn behind somebody, Kraka tells of the bosses again, and they win one telling every twenty seconds */
+let sat = 0;
+const tales = () => {
+  const R = E.retold;
+  if (!S.wall || S.stage >= S.wall) sat = clock;
+  for (; clock - sat > 20; sat += 20) {
+    const n = G.tellings(S).find(n => G.toldTo(S, n) < R.nine);
+    if (!n) return;
+    S.retold[n] ??= { n: 0, miss: 0, shown: 0 };
+    S.marks += R.marks;
+    if (++S.retold[n].n === R.nine) S.feathers += R.feathers;
+  }
+};
 const tens = [], // the minute every tenth stop fell
   seen = {},
   lens = {},
@@ -54,6 +82,8 @@ while (clock < mins * 60) {
   if (!has('-find'))
     for (const t of G.inWater(S, LF.cairn(n).hall.id, S.best - n + ((n - 1) % 50) + 1))
       G.fish(S, LF.cairn(n).hall.id, t.id);
+  if (!has('-bird')) magpie();
+  if (!has('-tell')) tales();
   (lens[k] ??= []).push(rep.seconds);
   if (!rep.win) {
     lost++;
@@ -120,6 +150,8 @@ console.log(
   Math.round(S.marks),
   'draws',
   S.draws,
+  'purses',
+  S.tally.purses,
 );
 console.log('walls', JSON.stringify(walls));
 console.log('minutes', tens.join(', '));

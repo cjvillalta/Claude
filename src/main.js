@@ -14,7 +14,16 @@
   const A = {
     S: null,
     newcomers: [],
+    /* apart from the road: up at the gate, or with Kraka while she tells again of a boss. n: his stage, k: which telling, S: the people in it (engine/telling.js) */
     atGate: null,
+    tale: null,
+    get apart() {
+      return this.atGate || this.tale;
+    },
+    /* whoever stands on the board: the player's own, or the people in the tale */
+    get band() {
+      return this.tale ? this.tale.S : this.S;
+    },
     phase: 'load',
     part: 0,
     tau: 0,
@@ -64,7 +73,7 @@
       ]);
       const away = Date.now() - S.seen;
       if (fresh) this.begin();
-      else this.enter(true);
+      else this.resume();
       requestAnimationFrame(t => {
         this.last = t;
         this.loop(t);
@@ -116,9 +125,14 @@
       }
       if (LF.sail.wolfOn(S)) ids.add('wolfgrey');
       if (S.doors.cub) ids.add('cub' + Math.max(1, G.cubSize(S)));
+      if (S.wall || S.best >= E.magpie.from - 2) ids.add('magpie');
       if (this.atGate) {
         ids.add(this.atGate.id);
         realms.add('utgard');
+      }
+      if (this.tale) {
+        for (const id of this.inTale(this.tale.S)) ids.add(id);
+        realms.add(LF.cairn(this.tale.n).place.realm);
       }
       const key = [...ids, ...realms].join();
       if (key === this.wants) return;
@@ -154,7 +168,7 @@
     hint: boss => T.bossHint?.[boss] || K.boss_hints[boss === 'barrowking' ? 'audun' : boss],
     /* after a Rekindling the band runs through the ground it knows */
     speed() {
-      return G.speed(this.S);
+      return this.tale ? this.S.settings.speed || 1 : G.speed(this.S);
     },
     toggleSpeed() {
       const s = this.S.settings;
@@ -175,10 +189,20 @@
     },
 
     /* ---------- the road ---------- */
+    /* back on the road after something else: the phone was dark, or they were at the gate, or with Kraka. Before a level nobody has won yet the ship waits on the map, as it does after a win */
+    resume() {
+      const S = this.S;
+      this.enter(true);
+      if (S.stage < 2 || S.stage <= S.best || G.unanswered(S)) return;
+      this.beat = S.stage - 1;
+      this.fresh = false;
+      this.phase = 'won';
+      this.part = 1;
+    },
     /* first: nothing came before. back: they lost and fell back. ashore: the boat has just put them on land, close to the board */
     enter(first, back, ashore) {
       if (this.prize) this.takePrize();
-      this.atGate = null;
+      this.atGate = this.tale = null;
       U.getUp();
       if (first) LF.sail.stop();
       const S = this.S;
@@ -248,24 +272,17 @@
       this.tune(dt, gap > 34);
       const S = this.S,
         sp = this.phase === 'place' ? 1 : this.speed(),
-        paused = LF.tale.on || (!$('#sheet').hidden && $('#sheet').dataset.hold);
+        paused = (this.still =
+          LF.tale.on || (!$('#sheet').hidden && !!$('#sheet').dataset.hold) || (this.going && this.phase !== 'fight'));
       Sc.speed = sp;
       S.played += dt;
-      if (LF.sail.stay && !paused && (this.idleIn += dt) >= 1) {
-        // a boat that waits earns what it would earn with the game closed
-        const p = G.payOf(S, this.idleIn / 3600);
-        this.idleIn = 0;
-        S.silver += p.silver;
-        S.tally.silver += p.silver;
-        S.iron += p.iron;
-        S.marks += p.marks;
-      }
+      if (this.tale || (LF.sail.stay && !paused)) this.meanwhile(dt);
       Sc.day = LF.sums.clamp(G.hourLeft(S) ? 1 : 0, Sc.day - dt / 4, Sc.day + dt / 4); // the sun takes four seconds, up or down
       if (!paused) this.advance(dt * sp * Sc.slow);
       if (!paused || LF.sail.all) LF.sail.update(LF.sail.phase === 'look' || LF.sail.all ? dt : dt * Math.min(2, sp));
       const C = LF.cairn(S.stage);
       Sc.tau = this.tau;
-      Sc.along = (C.step + (this.phase === 'march' ? LF.sums.ease(this.part) : 1)) / 10;
+      Sc.along = this.tale ? 1 : (C.step + (this.phase === 'march' ? LF.sums.ease(this.part) : 1)) / 10;
       /* behind a painting that fills the screen nothing needs to be drawn. Now and then it is all the same, because that fetches the pictures for what comes next */
       if (!U.hidesAll || this.frames % 30 === 0) {
         if (!LF.sail.covers) {
@@ -274,6 +291,7 @@
         }
         LF.sail.draw();
       }
+      if (!paused) this.magpie(dt);
       if (this.prize && Sc.slow === 1) this.takePrize();
       U.frame(now / 1000, dt);
       LF.music.tick(now / 1000);
@@ -282,6 +300,26 @@
         this.saveIn = 0;
         LF.save.store(S);
       }
+    },
+    /* while Kraka tells, the band fights on behind whoever beat it. The fights are worked out all the same, only nobody sees them.
+       With nobody in their way they wait for the player, and a boat that waits earns what it would earn with the game closed */
+    meanwhile(dt) {
+      const S = this.S,
+        fights = this.tale && S.wall && S.stage < S.wall;
+      this.idleIn += dt;
+      if (this.idleIn < (fights ? E.timing.clear / G.speed(S) : 1)) return;
+      const hours = this.idleIn / 3600;
+      this.idleIn = 0;
+      if (fights) {
+        const n = S.stage;
+        if (G.settleFight(S, G.battle(S).finish()).win) S.stage = n;
+        return;
+      }
+      const p = G.payOf(S, hours);
+      S.silver += p.silver;
+      S.tally.silver += p.silver;
+      S.iron += p.iron;
+      S.marks += p.marks;
     },
     /* a phone that can't keep up gets a picture with fewer dots. It takes three bad stretches of two seconds in a row, so a hiccup while pictures load changes nothing */
     tune(dt, late) {
@@ -330,7 +368,8 @@
           return;
         }
         const b = this.battle.units.find(u => u.boss);
-        if (b) {
+        if (this.tale) this.tells(b);
+        else if (b) {
           LF.audio.play('boss');
           if (this.met !== this.S.stage) {
             // the first time they stand before him, everybody holds still for a second while he is named
@@ -357,11 +396,11 @@
           this.battle.step();
         }
         this.tau = this.battle.t + Math.min(1, this.acc / step);
-        if (this.battle.swells && !this.atGate && this.battle.t > 50) this.once('anger', () => U.kraka(T.anger));
+        if (this.battle.swells && !this.apart && this.battle.t > 50) this.once('anger', () => U.kraka(T.anger));
         if (this.battle.over) this.finish();
       } else if (this.phase === 'won' || this.phase === 'lost') {
         this.part = Math.min(1, this.part + dt / (this.phase === 'lost' ? 1.2 : this.felled ? 1.7 : 0.8));
-        if (this.atGate) return;
+        if (this.apart) return;
         if (this.phase === 'lost') {
           // the card stays up until they choose, or for a while
           if (!U.stands(dt / this.speed())) this.fallBack(true);
@@ -404,7 +443,7 @@
         done: () => {
           this.enter(false, false, true);
           if (from === 1) this.once('crossed', () => U.kraka(T.firstCrossing));
-          if (from === 10) this.once('ship', () => U.kraka(T.shipWon));
+          if (from === E.ship) this.once('ship', () => U.kraka(T.shipWon));
         },
       });
     },
@@ -432,6 +471,10 @@
         this.gateDone();
         return;
       }
+      if (this.tale) {
+        this.toldDone();
+        return;
+      }
       const S = this.S,
         rep = this.battle.report(),
         n = S.stage,
@@ -448,6 +491,7 @@
       this.tau = this.battle.t;
       LF.services.track(rep.win ? 'stage_clear' : 'stage_fail', { stage: n, seconds: rep.seconds });
       if (rep.win) {
+        U.beat();
         /* what they get. After the last blow on a boss it waits until time runs on */
         this.prize = () => {
           const q = $('#stage').getBoundingClientRect(),
@@ -600,22 +644,36 @@
     async toGate() {
       const S = this.S,
         g = G.giantNow(S);
-      if (this.going || this.atGate || !Object.keys(S.board).length || this.ask()) return;
-      this.going = true;
+      if (this.going || this.apart || !Object.keys(S.board).length || this.ask()) return;
       LF.audio.play('tap');
-      await Promise.all([Sc.realm('utgard'), Sc.sheet(g.id)]);
-      this.going = false;
-      LF.sail.stop();
-      U.getUp();
-      this.placing = false;
-      this.press = null;
-      this.talk = [];
-      this.tales = null;
+      if (!(await this.gather([Sc.realm('utgard'), Sc.sheet(g.id)]))) return;
+      this.stepAside();
       this.atGate = g;
       this.walkUp();
       this.ahead();
       U.open(null);
       U.title(LF.home.giant.name, g.name);
+    },
+    /* the pictures for the gate or for a tale come first. A fight goes on meanwhile, but nobody walks or sails on, and no scene begins (loop).
+       False when something has come in between all the same: the phone was dark, or a hall has been won and there is a question to answer */
+    async gather(pictures) {
+      this.going = true;
+      await Promise.all(pictures).catch(() => {}); // whoever has no picture yet gets it later
+      this.going = false;
+      if (!LF.tale.on && $('#sheet').hidden && !this.apart && !this.ask()) return true;
+      U.build();
+      return false;
+    },
+    /* off the road for a while: whatever is going on there stops */
+    stepAside() {
+      LF.sail.stop();
+      U.getUp();
+      U.title();
+      this.placing = false;
+      this.press = null;
+      this.talk = [];
+      this.tales = null;
+      this.newcomers = [];
     },
     walkUp() {
       this.battle = G.giantFight(this.S);
@@ -656,11 +714,111 @@
       );
       U.refresh();
     },
-    leaveGate() {
-      if (!this.atGate) return;
+    /* down from the gate, or up from Kraka's bench, and back to the road */
+    leave() {
+      if (!this.apart) return;
       LF.audio.play('tap');
-      this.enter(true);
-      U.build();
+      this.placing = false;
+      this.pickUp(null);
+      Sc.place = null; // they haven't been anywhere, so the place needn't be named again
+      this.resume();
+      U.build(true);
+    },
+    /* ---------- told again: Kraka tells of a boss they have beaten, and every time he is bigger. The rules are in engine/telling.js, the cards in ui/retold.js ---------- */
+    inTale: P => [
+      ...new Set([
+        ...Object.keys(P.heroes),
+        ...LF.waveFor(P.stage).map(f => f.id),
+        ...(LF.cairn(P.stage).place.foes.c === 'changeling' ? Object.keys(P.heroes).map(id => 'copy-' + id) : []),
+      ]),
+    ],
+    async toTale(n) {
+      const S = this.S,
+        P = G.tale(S, n);
+      if (this.going || this.apart || this.ask()) return;
+      LF.audio.play('tap');
+      if (!(await this.gather([Sc.realm(LF.cairn(n).place.realm), ...this.inTale(P).map(id => Sc.sheet(id))]))) return;
+      this.stepAside();
+      this.tale = { n, k: G.toldTo(S, n) + 1, S: P };
+      this.idleIn = 0;
+      LF.services.track('tale', { n, k: this.tale.k });
+      U.tab = null;
+      this.arrange();
+      this.ahead();
+      U.sitDown(this.tale);
+    },
+    /* he stands before them, as big as she makes him this time */
+    tells(b) {
+      LF.audio.play('boss');
+      Sc.hold = 1;
+      Sc.shakeT = 0.4;
+      Sc.lookAt(Sc.fig(b.uid), 0.06, 1);
+      U.title(U.nameOf(b.id)[0], U.nth(this.tale.k), 'foe');
+    },
+    /* she needn't tell all of it: the rest of the fight is worked out at once */
+    cutShort() {
+      if (!this.tale || (this.phase !== 'fight' && this.phase !== 'march')) return;
+      LF.audio.play('tap');
+      this.battle.finish();
+      this.phase = 'fight';
+      this.finish();
+    },
+    toldDone() {
+      const S = this.S,
+        q = this.tale,
+        rep = this.battle.report(),
+        sum = this.kept(rep, q.n),
+        out = G.tellDone(S, q.S, q.k, rep);
+      this.phase = rep.win ? 'won' : 'lost';
+      this.part = 0;
+      this.tau = this.battle.t;
+      q.k = out.to + 1;
+      LF.audio.play(rep.win ? 'win' : 'lose');
+      if (rep.win) LF.services.haptic('heavy');
+      LF.services.track('told', { n: q.n, k: out.k, to: out.to, win: rep.win });
+      if (out.feathers)
+        LF.saga.write(S, LF.fill(T.retold.written, { who: LF.foes[LF.cairn(q.n).place.boss].name }), 'boss');
+      LF.save.store(S);
+      setTimeout(
+        () =>
+          U.later(() => {
+            if (this.tale === q && !this.placing) U.toldCard(q, out, sum);
+          }),
+        rep.win && !Sc.calm ? 1500 : 700,
+      );
+      U.refresh();
+    },
+    /* ---------- the magpie: she comes while there is time to look up, and never into a fight with a boss they haven't beaten ---------- */
+    magpie(dt) {
+      const S = this.S,
+        M = LF.magpie,
+        was = M.fly,
+        may =
+          (S.best >= E.magpie.from || U.behind) &&
+          (this.phase === 'march' || this.phase === 'fight' || this.phase === 'won') &&
+          (U.behind || !LF.cairn(S.stage).boss) &&
+          !this.apart &&
+          !LF.sail.open;
+      // on the road she sets out together with them, because the map covers the board soon after
+      M.update(dt, may, U.behind || this.phase === 'march', U.behind && !U.ready, !S.tally.purses);
+      if (!was && M.fly) this.once('magpie', () => U.kraka(T.magpie.first));
+    },
+    /* she has been tapped. What is in the purse is theirs at once, and the count at the top goes up when it has come down */
+    purse() {
+      const S = this.S,
+        silver = G.purse(S),
+        n = S.tally.purses,
+        L = T.magpie.caught;
+      U.late = 9;
+      LF.services.haptic('light');
+      LF.magpie.grab((x, y) => {
+        const q = $('#stage').getBoundingClientRect(),
+          p = $('.purse svg').getBoundingClientRect();
+        Sc.spill(x, y, 14, p.x - q.x + p.width / 2, p.y - q.y + p.height / 2);
+        LF.audio.play('purse');
+        U.gain(silver);
+        if (n <= L.length || n % 7 === 0) U.kraka(LF.fill(L[(n - 1) % L.length], { silver: U.short(silver) }));
+      });
     },
     /* they fall back one stop and earn there until the player sends them again */
     fallBack(byThemselves) {
@@ -743,38 +901,47 @@
     /* ---------- arranging the board ---------- */
     arrange(first) {
       if (this.placing || this.atGate || this.phase === 'choice') return;
-      LF.sail.stop();
       const S = this.S;
-      U.getUp();
-      if (S.wall) G.challenge(S);
+      if (!this.tale) {
+        LF.sail.stop();
+        U.getUp();
+        if (S.wall) G.challenge(S);
+      }
       this.placing = true;
       this.picked = null;
       LF.audio.play('place');
-      this.battle = G.battle(S);
       this.tau = 0;
       this.acc = 0;
       Sc.tau = 0;
-      Sc.show(this.battle, LF.cairn(S.stage).place, S.stage);
+      Sc.hold = 0;
+      this.lay();
       this.phase = 'place';
       Sc.fx = [];
       U.look = false;
       U.build(true);
-      if (first !== true && G.owned(S).length > 2) this.once('auto', () => U.kraka(K.board.arrange_for_me_offered));
+      if (!this.tale && first !== true && G.owned(S).length > 2)
+        this.once('auto', () => U.kraka(K.board.arrange_for_me_offered));
+    },
+    /* the next fight, as they stand now: put on the board */
+    lay() {
+      const q = this.tale,
+        n = this.band.stage;
+      this.battle = q ? G.tellFight(q.S, q.k) : G.battle(this.S);
+      Sc.show(this.battle, LF.cairn(n).place, n);
+      if (q) Sc.swell(q.k);
     },
     replaced() {
-      this.battle = G.battle(this.S);
-      Sc.show(this.battle, LF.cairn(this.S.stage).place, this.S.stage);
+      this.lay();
       U.look ? U.build() : U.bench();
       U.refresh();
       this.changed();
     },
     fight() {
-      if (!Object.keys(this.S.board).length) return;
+      if (!Object.keys(this.band.board).length) return;
       if (!this.S.tally.clears) U.notes.length = 0;
       this.placing = false;
       this.pickUp(null);
-      this.battle = G.battle(this.S);
-      Sc.show(this.battle, LF.cairn(this.S.stage).place, this.S.stage);
+      this.lay();
       this.phase = 'march';
       this.part = 0.999;
       this.lastEase = LF.sums.ease(0.999);
@@ -790,8 +957,12 @@
           return Sc.toScene(e.clientX - b.left, e.clientY - b.top);
         };
       cv.addEventListener('pointerdown', e => {
-        const [x, y] = at(e),
-          id = Sc.heroAt(x, y),
+        const [x, y] = at(e);
+        if (!this.placing && LF.magpie.under(x, y)) {
+          this.purse();
+          return;
+        }
+        const id = Sc.heroAt(x, y),
           cell = Sc.cellAt(x, y);
         if (this.picked && this.placing && cell && cell[0] < 3) {
           const p = this.picked;
@@ -884,7 +1055,7 @@
       LF.audio.play('tap');
     },
     drop(id, cell) {
-      const S = this.S,
+      const S = this.band,
         auto = S.auto,
         first = !Object.keys(S.board).length,
         r = G.place(S, id, cell);
@@ -898,7 +1069,7 @@
       if (first && r !== 'stay') {
         this.once('placed', () => U.kraka(K.board.first_piece_placed, { now: true }));
         $('#go')?.classList.add('ready');
-      } else if (auto && r !== 'full' && r !== 'stay')
+      } else if (auto && !this.tale && r !== 'full' && r !== 'stay')
         this.once('hand', () => U.kraka(K.board.arrange_for_me_taken_over, { now: true }));
       this.replaced();
     },
@@ -994,8 +1165,8 @@
         for (const k of news.kit) U.toast(null, `<b>${T.loot[k][0]}</b><br>${T.loot[k][1]}`);
         for (const k of news.doors) this.opened(k);
         if (this.ask()) return;
-        if (late && !LF.tale.due(S, S.stage, 'before').length) LF.tale.play([late], () => this.enter(true));
-        else this.enter(true);
+        if (late && !LF.tale.due(S, S.stage, 'before').length) LF.tale.play([late], () => this.resume());
+        else this.resume();
       });
       this.enter(true);
       return true;
@@ -1063,7 +1234,7 @@
       U.bondKey = U.tabKey = null;
       U.bondState = null;
       this.placing = false;
-      this.enter(true);
+      this.resume();
       U.open(null);
       this.paid(G.takeSpoils(this.S));
       this.ask();
@@ -1080,6 +1251,7 @@
       U.bondKey = U.tabKey = null;
       U.bondState = null;
       this.placing = false;
+      this.atGate = this.tale = null;
       this.begin();
       U.open(null);
     },

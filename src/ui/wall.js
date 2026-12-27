@@ -1,6 +1,6 @@
 /* wall.js: what the screen says when the band has been beaten. A card tells how close it was, how many levels were missing, whether another line-up would do, and what to do now.
    There is no luck in a fight: the same band, set out the same way, is beaten the same way. So 'Try again' opens only once something has changed.
-   While they earn further back, the button under the board lights up as soon as that fight would be won, and 'Arrange' as soon as another line-up would win it (watch). */
+   While they earn further back, the button under the board lights up as soon as that fight would be won, and 'Arrange' as soon as another line-up would win it (watch). What is missing until then is on the plate at the top (goal.js). */
 (() => {
   const LF = globalThis.LF,
     G = LF.game,
@@ -23,13 +23,16 @@
     way: null, // the change the card has named, to be shown on the board
     hunt: null, // the search for another line-up while they earn further back. true: there is none, and what starting over would bring is being counted
     found: false, // it has found one
+    ready: false, // they would win by now
+    lacks: null, // so many more levels each would do. 0: levels alone won't. null: it hasn't been counted yet
+    adding: null, // the count of that, one fight at a time
     burnt: 0, // the wall they have been told about that starting over gets them on faster
     /* n: the stage they were beaten on. boss: who beat them, if it was a boss. first: the first defeat ever */
     beaten(n, boss, rep, first) {
       const S = LF.app.S,
         left = Math.max(1, Math.round((boss ? rep.bossLeft : rep.left) * 100)),
         was = this.lastLeft?.n === n ? this.lastLeft.left : 0,
-        who = boss ? LF.foes[boss].name : 'They',
+        who = boss ? this.nameOf(boss)[0] : 'They',
         late = rep.bandLeft > 0,
         box = $('#wall');
       this.lastLeft = { n, left };
@@ -127,7 +130,9 @@
         : (some ? this.ways(d) + ' ' : '') +
           (levels
             ? LF.fill(d.lacks > 1 ? (some ? B.or : B.need) : some ? B.orOne : B.one, { n: d.lacks }) +
-              (silver > 0 ? ` <span class="pay">${ico('silver')}${short(silver)} to go</span>` : ` ${B.have}`)
+              (silver > 0
+                ? ` <span class="pay">${ico('silver')}${LF.fill(B.togo, { silver: short(silver), time: this.minutes(this.until(S, silver, Math.max(1, d.n - 1))) })}</span>`
+                : ` ${B.have}`)
             : some
               ? ''
               : d.lacks
@@ -144,6 +149,7 @@
       d.burn = !d.win && !some && G.mayBurn(S);
       if (!d.burn) $('#wall .ash').hidden = true;
       $('.q.every')?.classList.toggle('call', levels && silver <= 0 && !some);
+      if (!d.win) this.lacks = d.lacks;
     },
     /* another line-up would win. Told once only that there is one: it is theirs to find. The next time it is named */
     ways(d) {
@@ -176,24 +182,36 @@
     watch(S) {
       const now = S.wall + G.shape(S);
       if (now === this.watched) return;
+      if (parseInt(this.watched) !== S.wall) {
+        this.lacks = null;
+        this.found = false;
+      }
       this.watched = now;
-      const ready = G.wouldWin(S);
+      const ready = (this.ready = G.wouldWin(S));
       $('#retry').classList.toggle('ready', ready);
+      this.adding = ready ? null : G.lacks(S);
       this.hunt = ready ? null : G.ways(S);
       if (ready) this.found = false;
       if (!ready || this.sent === S.wall) return;
       this.sent = S.wall;
       LF.services.haptic('light');
       const C = LF.cairn(S.wall),
-        boss = C.boss && LF.foes[C.place.boss].name;
+        boss = C.boss && this.nameOf(C.place.boss)[0];
       this.kraka(
         boss
           ? LF.fill(several(boss) ? T.beaten.readyBosses : T.beaten.readyBoss, { who: boss })
           : LF.fill(T.beaten.ready, { cairn: C.hall.marker + ' ' + cairnIn(S.wall) }),
       );
     },
-    /* and would another line-up win by now? That takes a hundred fights, so it is asked bit by bit while they earn. If there is none, starting over may be the way on */
+    /* how many levels are missing now? And would another line-up win? That takes a hundred fights, so it is asked bit by bit while they earn, and while Kraka tells. If there is none, starting over may be the way on */
     search(S) {
+      if (this.adding) {
+        const q = this.adding.next();
+        if (!q.done) return;
+        this.lacks = q.value;
+        this.adding = null;
+        return;
+      }
       if (this.hunt === true) {
         const sum = this.ahead(S);
         if (sum || !G.mayBurn(S)) this.hunt = null;
@@ -207,12 +225,15 @@
       if (!q.done) return;
       this.found = q.value.length > 0;
       this.hunt = !this.found && this.burnt !== S.wall && G.mayBurn(S) ? true : null;
+    },
+    /* on the road: there is another line-up that wins. In a tale that would sound as if it was about the one she is telling */
+    knows(S) {
       if (!this.found || this.told === S.wall) return;
       this.told = S.wall;
       LF.services.haptic('light');
       const C = LF.cairn(S.wall),
         who = C.boss
-          ? LF.foes[C.place.boss].name
+          ? this.nameOf(C.place.boss)[0]
           : `${C.hall.marker[0].toUpperCase()}${C.hall.marker.slice(1)} ${cairnIn(S.wall)}`;
       this.kraka(LF.fill(several(who) ? T.beaten.foundMany : T.beaten.found, { who }));
     },

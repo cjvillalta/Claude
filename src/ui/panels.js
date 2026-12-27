@@ -365,7 +365,7 @@
         foes = Object.entries(S.tally.foes).sort((a, b) => b[1] - a[1]),
         kills = Object.entries(S.tally.kills).sort((a, b) => b[1] - a[1]);
       const book = !!S.doors.book;
-      p.innerHTML = `<h2>${book ? LF.home.book.name : 'What Kraka has written'}</h2>${found.length ? `<div class="found">${found.map(h => `<button data-w="${h.id}" style="background-image:url(assets/map/whole-${h.id}.webp)" aria-label="The whole road through ${h.name}"><span>${h.name}</span></button>`).join('')}${'<i aria-hidden="true">?</i>'.repeat(LF.halls.length - found.length)}</div>` : ''}${
+      p.innerHTML = `<h2>${book ? LF.home.book.name : 'What Kraka has written'}</h2>${this.toldBox(S)}${found.length ? `<div class="found">${found.map(h => `<button data-w="${h.id}" style="background-image:url(assets/map/whole-${h.id}.webp)" aria-label="The whole road through ${h.name}"><span>${h.name}</span></button>`).join('')}${'<i aria-hidden="true">?</i>'.repeat(LF.halls.length - found.length)}</div>` : ''}${
         book
           ? this.book(S)
           : S.log.length
@@ -391,6 +391,7 @@
       }
       <div class="box" style="margin-top:16px"><h3>Her count</h3><div class="tally"><span>Cairns passed</span><b>${num(S.tally.clears)}</b><span>Oaths kept</span><b>${num(S.tally.oaths)}</b><span>Days at the fire</span><b>${num(S.day.n)}</b>${foes.map(([f, n]) => `<span>${LF.foes[f].name}</span><b>${num(n)}</b>`).join('')}</div>${kills.length ? `<h3 style="margin-top:14px">By whose hand</h3><div class="tally">${kills.map(([h, n]) => `<span>${H[h].short}</span><b>${num(n)}</b>`).join('')}</div>` : ''}</div>`;
       if (book) this.bookHands(p, S);
+      this.toldHands(p);
       for (const b of p.querySelectorAll('[data-w]'))
         b.onclick = () => LF.tale.play([{ hall: b.dataset.w, s: LF.tale.whole(b.dataset.w) }]);
       const more = $('#more');
@@ -409,10 +410,11 @@
     /* ---------- arranging: the bench takes the quick row, and two buttons take the tabs ---------- */
     placeBar(nav, S) {
       const C = LF.cairn(S.stage),
-        first = !Object.keys(S.board).length && !S.tally.clears;
+        tale = LF.app.tale,
+        first = !tale && !Object.keys(S.board).length && !S.tally.clears;
       nav.innerHTML = first
         ? `<button class="btn go" id="go" disabled>Set out</button>`
-        : `<button class="btn dark look" id="look" aria-label="Bonds and foes">${ico('look')}</button><button class="btn dark" id="auto">Arrange for me</button><button class="btn go" id="go">Fight ${C.hall.marker} ${cairnIn(S.stage)}</button>`;
+        : `<button class="btn dark look" id="look" aria-label="Bonds and foes">${ico('look')}</button><button class="btn dark" id="auto">Arrange for me</button><button class="btn go" id="go">${tale ? T.retold.go : `Fight ${C.hall.marker} ${cairnIn(S.stage)}`}</button>`;
       $('#go').onclick = () => LF.app.fight();
       const a = $('#auto'),
         l = $('#look');
@@ -448,7 +450,7 @@
         };
     },
     bench() {
-      const S = LF.app.S,
+      const S = LF.app.band,
         b = $('#strip'),
         on = Object.keys(S.board).length,
         off = G.owned(S).filter(id => !S.board[id]),
@@ -471,8 +473,12 @@
         else t.addEventListener('pointerdown', e => LF.app.lift(id, e, true));
         box.append(t);
       }
-      if (off.length && on)
-        box.append(el(`<span class="dim small" style="padding:0 6px">${on} of ${G.places(S)} places taken</span>`));
+      if (off.length && on) {
+        const full = `${on} of ${G.places(S)}`,
+          t = el(`<span class="dim small" style="padding:0 6px">${full} places taken</span>`);
+        box.append(t);
+        if (box.scrollWidth > box.clientWidth || t.offsetHeight > 44) t.textContent = full; // many on the bench of a small phone
+      }
       if (off.length && !on)
         box.append(
           el('<span class="small" style="padding:0 6px">Drag her onto the board, or tap her and then a square.</span>'),

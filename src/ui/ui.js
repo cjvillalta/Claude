@@ -45,6 +45,7 @@
     step: 1,
     look: false,
     behind: false, // they are earning, a stop or more behind whoever beat them
+    sits: false, // and meanwhile the player sits with Kraka, who tells of somebody else
     every: 0,
     cards: new Map(),
     notes: [],
@@ -64,9 +65,11 @@
       $('#menu').onclick = () => this.settings();
       $('#arrange').onclick = () => LF.app.arrange();
       $('#retry').onclick = () => LF.app.challenge();
+      $('#goal').onclick = () => this.toGoal();
       $('#speed').onclick = () => LF.app.toggleSpeed();
-      $('#where').onclick = () => LF.app.atGate || LF.sail.browse();
-      $('#leave').onclick = () => LF.app.leaveGate();
+      $('#tell').onclick = () => this.toBook();
+      $('#where').onclick = () => LF.app.apart || LF.sail.browse();
+      $('#leave').onclick = () => LF.app.leave();
       $('#shut').onclick = () => {
         LF.audio.play('tap');
         this.look = false;
@@ -86,13 +89,14 @@
     tabs() {
       const S = LF.app.S,
         open = Object.keys(TABS).filter(k => TABS[k].open(S)),
-        key = LF.app.placing ? 'bar' : open.join();
+        key = LF.app.placing ? 'bar' : LF.app.tale ? 'bar told' : open.join();
       if (key === this.tabKey) return;
-      const had = this.tabKey && this.tabKey !== 'bar' ? this.tabKey.split(',') : null;
+      const had = this.tabKey && !this.tabKey.startsWith('bar') ? this.tabKey.split(',') : null;
       this.tabKey = key;
       const nav = $('#tabs');
-      nav.classList.toggle('bar', key === 'bar');
-      if (key === 'bar') return this.placeBar(nav, S);
+      nav.classList.toggle('bar', key.startsWith('bar'));
+      if (key === 'bar') return this.placeBar(nav, LF.app.band);
+      if (key === 'bar told') return this.taleBar(nav);
       nav.innerHTML = open
         .map(
           k =>
@@ -130,8 +134,9 @@
       $('#strip').hidden = open && !A.placing;
       p.innerHTML = '';
       if (A.placing) this.bench();
+      else if (A.tale) this.listen($('#strip'));
       else if (!open) this.quick($('#strip'), S);
-      if (open) A.placing ? this.arranging(p, S) : this[this.tab](p, S);
+      if (open) A.placing ? this.arranging(p, A.band) : this[this.tab](p, S);
       p.scrollTop = top ? 0 : was;
       this.refresh();
       this.fit();
@@ -147,7 +152,7 @@
       else if (this.look) {
         this.look = false;
         this.build(true);
-      } else if (LF.app.atGate) LF.app.leaveGate();
+      } else if (LF.app.apart) LF.app.leave();
       else if (LF.app.placing && LF.app.S.tally.clears) LF.app.fight();
       else return false;
       return true;
@@ -173,10 +178,18 @@
         C = LF.cairn(n);
       $('#silver').textContent = short(this.shown ?? S.silver);
       $('#embers').textContent = short(Math.max(0, S.embers - (this.owed || 0)));
-      $('#place').textContent = A.atGate ? LF.home.giant.name : C.place.name;
+      $('#place').innerHTML = A.tale
+        ? this.nameOf(LF.cairn(A.tale.n).place.boss)[0]
+        : A.atGate
+          ? LF.home.giant.name
+          : C.place.name;
       /* on a narrow phone a long name and a full purse meet in the middle: then the line says 'clearing 40' and leaves out 'of 50', or it says only '40' */
       const at = cairnIn(n),
-        ways = A.atGate ? ['ninety seconds', ''] : [`${C.hall.marker} ${at} of 50`, `${C.hall.marker} ${at}`, at],
+        ways = A.tale
+          ? [this.nth(A.tale.k), LF.fill(T.retold.short, { nth: this.nthOf(A.tale.k) }), '']
+          : A.atGate
+            ? ['ninety seconds', '']
+            : [`${C.hall.marker} ${at} of 50`, `${C.hall.marker} ${at}`, at],
         seen = [
           ways[0],
           $('#place').textContent,
@@ -193,38 +206,45 @@
         }
       }
       $('#hud').classList.toggle('gate', !!A.atGate);
-      $('#leave').hidden = !A.atGate;
-      [...$('#road').children].forEach((i, k) => {
-        const m = n - C.step + k;
-        i.className =
-          (k < C.step + won ? 'done ' : k === C.step ? 'now ' : '') +
-          (k === 9 ? 'boss ' : '') +
-          (m === S.wall ? 'wall' : '');
-      });
+      $('#app').classList.toggle('retold', !!A.tale);
+      $('#leave').hidden = !A.apart;
+      if (A.tale) this.tellings($('#road').children, G.toldTo(S, A.tale.n), A.tale.k);
+      else
+        [...$('#road').children].forEach((i, k) => {
+          const m = n - C.step + k;
+          i.className =
+            (k < C.step + won ? 'done ' : k === C.step ? 'now ' : '') +
+            (k === 9 ? 'boss ' : '') +
+            (m === S.wall ? 'wall' : '');
+        });
       this.tabs();
       for (const b of document.querySelectorAll('#tabs [data-tab]'))
         b.querySelector('em').hidden = b.dataset.tab === this.tab || !TABS[b.dataset.tab].mark(S);
-      const back = S.wall && S.stage !== S.wall && !A.placing && !A.atGate && !this.down;
+      const back = S.wall && S.stage !== S.wall && !A.placing && !A.apart && !this.down,
+        sits = !!(A.tale && S.wall && S.stage < S.wall);
       this.behind = !!back;
+      this.sits = sits;
       $('#retry').hidden = !back;
-      $('#line').classList.toggle('tight', !!back || !!A.atGate); // a long button needs the room
+      $('#line').classList.toggle('tight', !!back || !!A.apart); // a long button needs the room
       if (back) {
         $('#retry').textContent = `Try ${cairnIn(S.wall)} again`;
         this.watch(S);
-      }
-      $('#arrange').hidden = A.placing || !!A.atGate;
+        this.knows(S);
+      } else if (sits) this.watch(S);
+      this.calls(S);
+      this.goal(S, !!back);
+      this.bookmark(S, !!back);
+      $('#arrange').hidden = A.placing || !!A.apart;
       $('#hud').classList.toggle('placing', A.placing);
       $('#speed').textContent = A.speed() + '×';
       $('#speed').hidden = A.placing || S.best < E.doubleFrom - 1;
       $('#acts').classList.toggle('call', !!back && this.found);
-      const left = G.hourLeft(S);
-      $('#hour').hidden = !left;
-      if (left) $('#hour').textContent = `Wolf’s Hour, ${Math.ceil(left / 60e3)} min`;
-      if (!A.placing) {
+      this.sun(S);
+      if (!A.placing && !A.tale) {
         if (!this.tab) this.tick.quick.call(this, S);
         this.tick[this.tab]?.call(this, S);
       }
-      this.bondChips(S);
+      this.bondChips(A.band);
       this.bell(S);
     },
     bondChips(S) {
@@ -256,7 +276,7 @@
             { now: true },
           );
         };
-      if (old)
+      if (old && !LF.app.tale)
         for (const k in B)
           for (const [n, word] of [
             [4, 'four'],
@@ -303,6 +323,16 @@
     hour() {
       $('#hour').classList.toggle('under', this.noting || !!$('.purse em'));
     },
+    /* how much is left of the Wolf's Hour. Next to the plate and under a boss's bar there is less room for it */
+    sun(S) {
+      const left = G.hourLeft(S),
+        box = $('#hour');
+      box.hidden = !left;
+      if (!left) return;
+      const min = Math.ceil(left / 60e3) + ' min',
+        word = this.behind || !$('#boss').hidden ? ico('sun') + min : `Wolf’s Hour, ${min}`;
+      if (word !== this.hourIs) box.innerHTML = this.hourIs = word;
+    },
     count(S, dt) {
       const was = this.shown ?? S.silver,
         more = S.silver - was;
@@ -311,10 +341,12 @@
       const word = short(this.shown);
       if (word !== this.purse) $('#silver').textContent = this.purse = word;
     },
+    /* where on the screen the middle of a square is */
+    square: ([c, r]) => LF.scene.toScreen(LF.road.xAt(r - 2, c + 0.4), LF.road.yAt(c + 0.4)),
     /* a hand that shows how somebody is carried to a square, from the bench or from where they stand. It goes as soon as the player's own hand does it */
     finger(id, at) {
       const f = $('#finger'),
-        from = LF.app.S.board[id],
+        from = LF.app.band.board[id],
         t = !from && $(`#strip .token[data-id=${id}]`);
       if (!from && !t) {
         f.hidden = true;
@@ -322,9 +354,8 @@
       }
       const b = $('#stage').getBoundingClientRect(),
         q = t && t.getBoundingClientRect(),
-        square = ([c, r]) => LF.scene.toScreen(LF.road.xAt(r - 2, c + 0.4), LF.road.yAt(c + 0.4)),
-        [x0, y0] = t ? [q.x - b.x + q.width / 2, q.y - b.y + q.height / 2] : square(from),
-        [x, y] = square(at);
+        [x0, y0] = t ? [q.x - b.x + q.width / 2, q.y - b.y + q.height / 2] : this.square(from),
+        [x, y] = this.square(at);
       f.style.left = x0 + 'px';
       f.style.top = y0 + 'px';
       f.style.setProperty('--go', `${Math.round(x - x0)}px ${Math.round(y - y0)}px`);
@@ -339,7 +370,10 @@
         u = b?.units.find(x => x.boss),
         show = u && A.phase === 'fight',
         box = $('#boss');
-      if (box.hidden !== !show) box.hidden = !show;
+      if (box.hidden !== !show) {
+        box.hidden = !show;
+        this.sun(A.S);
+      }
       if (show) {
         if (box.dataset.id !== u.id) {
           box.dataset.id = u.id;
@@ -376,14 +410,16 @@
       this.count(A.S, dt);
       // the very first piece: after a while of nothing, a hand shows the way. And so it does when the card has named the one move that wins
       const first = A.placing && !A.S.tally.clears && !Object.keys(A.S.board).length && $('#strip .token')?.dataset.id,
-        way = A.placing && this.way?.key === G.boardKey(A.S) && this.way,
+        way = A.placing && this.way?.key === G.boardKey(A.band) && this.way,
         point = (first || way) && !LF.tale.on && !A.picked && !LF.scene.drag;
       this.fingerIn = point ? (this.fingerIn ?? 2.2) - dt : way ? 1.2 : 2.2;
       if (point && this.fingerIn <= 0) first ? this.finger(first, [2, 2]) : this.finger(way.id, way.at);
       else $('#finger').hidden = true;
+      this.spots();
       this.every = (this.every + 1) % 4;
-      if (this.hunt && this.behind && !this.every) this.search(A.S);
+      if (!this.every && (this.behind || this.sits) && (this.adding || this.hunt)) this.search(A.S);
       this.countOn();
+      if (!A.still) this.age += dt;
       if ((this.clock = (this.clock || 0) + dt) > 0.2) {
         this.clock = 0;
         this.refresh();
@@ -426,6 +462,12 @@
       this.noted = { q, until: performance.now() + ms * 0.5 };
       this.noteOut = setTimeout(() => this.nextNote(), ms);
     },
+    /* how far down the plate or a note covers the board. What the fight has to say goes below that */
+    lid() {
+      const plate = $('#goal'),
+        note = $('#note');
+      return Math.max(plate.offsetTop + plate.offsetHeight, this.noting ? note.offsetTop + note.offsetHeight : 0);
+    },
     /* a scene fills the screen: notes wait until it's over, and one that had only just come up comes again. The last Oath of the fight doesn't cross it any more */
     quiet() {
       $('#cut').classList.remove('show');
@@ -433,21 +475,24 @@
       this.nextNote();
     },
     /* kind: '' for a place, 'foe' for whoever stands in the way */
+    /* big, across the board. Without a word what stands there goes */
     title(a, b, kind = '') {
       const t = $('#title');
       t.className = kind;
+      if (!a) return;
       t.innerHTML = `<b>${a}</b>${b ? `<span>${b}</span>` : ''}`;
-      t.classList.remove('show');
       void t.offsetWidth;
       t.classList.add('show');
     },
     /* 'Geri, Odin’s Wolf' and 'Hrym the Shipwright' in two parts. A line never ends inside 'Half-Boat' */
     nameOf(id) {
       const [, a, b = ''] = LF.foes[id].name.match(/^(.+?)(?:, (.+)| (the .+))?$/).filter((q, i) => i < 2 || q);
-      return [a.replace(/\S+-\S+/, '<i>$&</i>'), b && b[0].toUpperCase() + b.slice(1)];
+      return [a.replace(/\S+-\S+/, '<i class="one">$&</i>'), b && b[0].toUpperCase() + b.slice(1)];
     },
     cut(id) {
-      const c = $('#cut');
+      const c = $('#cut'),
+        lid = this.lid();
+      c.style.top = lid ? `max(calc(70px + var(--safe-t)), ${lid - 6}px)` : '';
       c.innerHTML = `<div class="edge"></div><div class="art" style="${colours(id)}"><img src="assets/eyes/${id}.webp" alt=""><div class="lines"></div><div class="shade"></div></div><p><small>${H[id].oath.name}</small>${H[id].oath.says}</p>`;
       c.classList.remove('show');
       void c.offsetWidth;

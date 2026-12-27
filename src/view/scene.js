@@ -62,14 +62,22 @@
   }
   const realm = r => LF.place.load(r),
     air = r => LF.looks.air[r] || LF.looks.air.shore;
+  const BAR = 42; // the bar with a boss's name ends so many css pixels below the line at the top
   /* where a figure stands on the ground when it holds square c, r. Big ones stand at the near edge of their box */
   const spot = (u, c, r) => [r + (u.h - 1) / 2 - 2, u.w > 1 ? c + 0.3 : c + FEET];
   const cellX = (c, r) => xAt(r - 2, c + FEET),
     footY = c => yAt(c + FEET);
 
-  /* one figure on the board: remembers where it was and how it stood, so it moves smoothly between fights */
+  /* a number from 0 to 1, always the same for the same word */
+  const lot = word => {
+    let h = 2166136261;
+    for (const q of word) h = Math.imul(h ^ q.charCodeAt(0), 16777619);
+    return (((h ^ (h >>> 13)) >>> 0) % 1009) / 1008;
+  };
+  /* one figure on the board: remembers where it was and how it stood, so it moves smoothly between fights.
+     who: a name of its own. By that no two of a kind breathe at the same time, walk in step or are quite the same height */
   class Figure {
-    constructor(id, side) {
+    constructor(id, side, who = id) {
       this.id = id;
       this.side = side;
       this.X = 0;
@@ -78,7 +86,7 @@
       this.y = 0;
       this.s = 1;
       this.face = side ? -1 : 1;
-      this.ph = (id.length * 1.7) % 6;
+      this.ph = lot(who) * 6.28;
       this.flash = 0;
       this.shake = 0;
       this.hp = 1;
@@ -87,7 +95,9 @@
       this.down = 0;
       this.lift = 0;
       this.k = 1;
-      this.seed = id.charCodeAt(1) % 7;
+      this.seed = lot(who + ' breathes') * 7;
+      this.rate = 0.88 + 0.24 * lot(who + ' waits');
+      this.tall = side && LF.foes[id] && !LF.foes[id].boss ? 0.96 + 0.08 * lot(who + ' grew') : 1;
     }
     /* can it be drawn yet? */
     get ready() {
@@ -176,7 +186,7 @@
       return r < 0 || r > 4 ? null : [c, r];
     },
     frameSize(f) {
-      return LF.Film.PX * f.s * V.fig * (this.drag?.id === f.id ? 1.08 : 1);
+      return LF.Film.PX * f.s * V.fig * (f.tall || 1) * (this.drag?.id === f.id ? 1.08 : 1);
     }, // the frames carry each figure's own size
     /* who is under the finger: figures first (they are taller than their square), nearest to the viewer wins */
     heroAt(x, y) {
@@ -230,7 +240,7 @@
     },
     /* somebody new on the board. A changeling is drawn as the hero it copies */
     come(u) {
-      const f = new Figure(u.as ? 'copy-' + u.as : u.id, u.side);
+      const f = new Figure(u.as ? 'copy-' + u.as : u.id, u.side, u.id + (u.side ? u.uid : ''));
       [f.X, f.Z] = spot(u, u.c, u.r);
       if (!u.side) f.Z -= 4;
       this.dress(f, u);
@@ -241,6 +251,16 @@
     setPlace(p) {
       this.place = p;
       realm(p.realm);
+    },
+    /* a boss in a tale is drawn bigger every time she tells it. k: which telling */
+    swell(k) {
+      for (const f of this.figs.values()) if (f.boss) f.big = 1 + Math.min(0.04 * (k - 1), 0.44);
+    },
+    /* how large a boss is drawn: as large as he is, unless his head would be behind the bar with his name. That happens on small screens */
+    fits(f) {
+      const s = kAt(f.Z),
+        high = 9 * s - (f.film ? f.film.top(LF.Film.PX * s * V.fig) : -330 * LF.Film.PX * s * V.fig);
+      return Math.min(f.big || 1, Math.max(0.66, (yAt(f.Z) - V.hud - BAR / this.scale) / high));
     },
     /* pictures nobody needs any more are let go, so the phone's memory stays free. ids: figures still wanted. realms: places still wanted */
     tidy(ids, realms) {
@@ -302,7 +322,7 @@
         // what the figure is doing: act, how far it is (k), when the blow lands (hit), the view, the way to the target (rise: degrees above level)
         const m = {
           act: 'stand',
-          k: t + f.seed,
+          k: t * f.rate + f.seed,
           hit: 0.46,
           view: f.side ? 'down' : 'up',
           rise: null,
@@ -331,6 +351,15 @@
           f.face = inward(hX);
           f.alpha = Math.min(1, f.alpha + dt * 4);
           f.down = 0;
+          // they see the band coming, and one after the other raises what they've brought
+          if (f.side && mode === 'march' && !f.boss) {
+            const p = (part - 0.66 - (0.14 * f.seed) / 7) / 0.18;
+            if (p > 0 && p < 1) {
+              m.act = 'brace';
+              m.k = p;
+              f.lift = 5 * S(p * Math.PI);
+            }
+          }
           const on = !this.still && !(this.hold > 0) && part > 0.04 && part < 0.96;
           if (!f.side && mode === 'march' && (on || hZ - Z > 0.15)) {
             f.ph += dt * (4 + 6.5 * Math.min(1, m.moving)) * 0.82;
@@ -455,6 +484,7 @@
         this.filmed(f, m, dt);
         f.X = X;
         f.Z = Z;
+        if (f.boss) f.tall = this.fits(f);
         if (held) {
           f.x = this.drag.x;
           f.y = this.drag.y + 26;
@@ -580,6 +610,28 @@
     },
     /* silver jumps out of whoever has fallen, and flies up to the purse. px, py: where the purse is, in css pixels. A boss leaves more of it.
        embers: how many of those he leaves too, and where they go */
+    /* coins burst out at x, y on the board and fly to the purse at px, py on the screen */
+    spill(x, y, n, px, py) {
+      if (this.calm) return;
+      const [X, Y] = this.toScene(px, py);
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * 6.283,
+          far = 14 + Math.random() * 26;
+        this.fx.push({
+          kind: 'silver',
+          t: -Math.random() * 0.2,
+          life: 0.75 + Math.random() * 0.2,
+          x,
+          y,
+          x1: x + Math.cos(a) * far,
+          y1: y + S(a) * far * 0.45 - 8,
+          X,
+          Y,
+          r: 6 + Math.random() * 2.5,
+          a,
+        });
+      }
+    },
     loot(px, py, embers) {
       if (this.calm) return;
       const [X, Y] = this.toScene(px, py),
@@ -923,8 +975,9 @@
       }
       for (const f of list)
         if (this.mode === 'fight' || this.mode === 'won' || this.mode === 'lost') this.bars(c, f);
-        else if (!f.side && this.mode === 'place') this.tag(c, f);
+        else if (!f.side && this.mode === 'place') this.tag(c, f, list);
       this.effects(c, false);
+      LF.magpie.draw(c);
       if (eye?.last && eye.t < 0.16) {
         c.fillStyle = `rgba(255,246,224,${0.5 * (1 - eye.t / 0.16)})`;
         c.fillRect(-20, -20, W + 40, this.H + 40);
@@ -1538,18 +1591,29 @@
       }
       c.globalAlpha = 1;
     },
-    tag(c, f) {
+    /* the name under somebody's feet while the board is being arranged. Across the chest of whoever stands in front it would read like theirs, so there it's left out. Whoever has been picked has it over their head */
+    tag(c, f, all) {
       if (this.drag?.id === f.id) return;
       const h = LF.heroes[f.id];
       if (!h) return;
       c.font = '800 13.5px Grenze, Georgia, serif';
       c.textAlign = 'center';
+      const up = this.picked === f.id,
+        y = up ? this.headY(f) - 4 : f.y + 15,
+        wide = c.measureText(h.short).width / 2;
+      if (
+        !up &&
+        all.some(
+          g => g !== f && !g.side && Math.abs(g.x - f.x) < wide + 15 * g.s && this.headY(g) < y - 3 && g.y > y - 6,
+        )
+      )
+        return;
       c.lineWidth = 3.4;
       c.lineJoin = 'round';
       c.strokeStyle = '#2a1430';
-      c.strokeText(h.short, f.x, f.y + 15);
+      c.strokeText(h.short, f.x, y);
       c.fillStyle = BONE;
-      c.fillText(h.short, f.x, f.y + 15);
+      c.fillText(h.short, f.x, y);
     },
     shot(c, q) {
       const k = clamp((this.tau - q.t0) / (q.t1 - q.t0), 0, 1),
@@ -2022,11 +2086,20 @@
         } else if (q.kind === 'say') {
           const f = q.f,
             a = Math.min(1, q.t * 9, (q.life - q.t) * 5);
+          // below a note, so that nobody misses what a boss is about to do. Asked a few times a second, because a note may come while they speak
+          if (!(q.asked > q.t)) {
+            q.asked = q.t + 0.2;
+            q.lid = Math.max(q.lid || 0, LF.ui.lid() / this.scale + 15);
+          }
           c.globalAlpha = Math.max(0, a);
           c.font = `700 ${q.own ? 14 : 13}px Grenze, Georgia, serif`;
           const w = c.measureText(q.text).width + 18,
             x = clamp(f.x - w / 2, 5, W - w - 5),
-            at = LF.foes[f.id]?.giant ? V.hud + 48 : Math.max(V.hud + 20, this.headY(f) - (f.boss ? 32 : 18)),
+            at = Math.max(
+              q.lid,
+              V.hud + 20,
+              LF.foes[f.id]?.giant ? V.hud + (BAR + 7) / this.scale : this.headY(f) - (f.boss ? 32 : 18),
+            ),
             light = pale(q.col),
             pop = 1 + (1 - Math.min(1, q.t * 7)) * 0.3;
           // when two speak at once, the second one's words go above the first one's
@@ -2034,7 +2107,7 @@
             const taken = y => said.some(o => Math.abs(o.y - y) < 23 && o.x < x + w && x < o.x + o.w);
             q.over = 0;
             while (q.over < 96 && taken(at - q.over)) q.over += 12;
-            if (at - q.over < V.hud + 14) q.over = 0;
+            if (at - q.over < Math.max(q.lid, V.hud + 14)) q.over = 0;
           }
           const y = at - q.over;
           said.push({ x, y, w });

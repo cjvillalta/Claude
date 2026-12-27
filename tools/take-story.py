@@ -1,5 +1,5 @@
 """Turns the story thread's files into data for the game: python3 tools/take-story.py <folder that holds skald-lines.json, screen-lines.json, first-hall-scenes.json ...>
-src/data/lines.js   what Kraka says, and what the heroes say to each other
+src/data/lines.js   what Kraka says, how she tells the bosses again, and what the heroes say to each other
 src/data/story.js   on-screen words, choices, boss hints and named gear, laid over text.js and pieces.js
 src/data/scenes.js  the short scenes of every hall, in the order they play
 src/data/home.js    what is said about the harbour, the cub, the forge, the book, the giant, the shop and the things on the shelf
@@ -52,6 +52,7 @@ for h in halls:
     lines['boss_beaten'].update(h['boss_beaten'])
     board['boss_hints'].update(h['text'].get('krakaHint', {}))
 board['wrong'] = next((h['wrong'] for h in halls if 'wrong' in h), {})
+lines['retold'] = read('told-again.json')
 write(
     'lines.js',
     'Kraka’s lines. She never guesses, and her numbers are exact.',

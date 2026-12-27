@@ -70,8 +70,12 @@ const sitDown = ({ large, so }) => {
         );
     for (const b of all('#tabs [data-tab] em')) if (seen(b)) out.push('dot on ' + b.parentNode.dataset.tab);
     for (const id in A.S.heroes) out.push('hero ' + id);
+    for (const id in A.S.found) out.push('fished out ' + id);
+    if (LF.magpie.fly) out.push('a magpie');
+    if (A.S.tally.purses) out.push('caught her ' + (A.S.tally.purses > 1 ? 'again' : ''));
     return out;
   };
+  window.heard = [];
   window.how = () => ({ now: V.now, met: [...met], kept: { ...localStorage } });
   window.fresh = () => {
     const now = here().filter(k => !met.has(k));
@@ -82,7 +86,9 @@ const sitDown = ({ large, so }) => {
     was = '',
     inTab = 0,
     looked = {},
-    raised = 0;
+    raised = 0,
+    tried = '', // the line-up in the last tale
+    shift = 0;
   const tap = (e, rest = 1) => {
     if (!e || e.disabled || !seen(e)) return false;
     e.click();
@@ -122,6 +128,8 @@ const sitDown = ({ large, so }) => {
     if (seen($('#sheet'))) {
       const pick = $('#sheet [data-c="settle"]');
       if (pick) pick.click();
+      if (A.tale && $('#sheet .call')) heard.push('gets up again');
+      if (A.tale && tap($('#sheet .call') || $('#sheet [data-ask]') || $('#sheet [data-go]'), 1.5)) return;
       if (
         tap(
           [...all('#sheet .btn.go, #sheet .btn.big, #sheet [data-yes]'), ...all('#sheet .btn')].find(
@@ -135,11 +143,47 @@ const sitDown = ({ large, so }) => {
       wait = 1.5;
       return;
     }
+    // Kraka tells of a boss again. Whoever loses with a line-up tries another one, until the band is strong enough
+    if (A.tale) {
+      if ($('#leave').classList.contains('ready') && tap($('#leave'), 1)) {
+        heard.push('gets up again');
+        return;
+      }
+      if (!A.placing) return;
+      const P = A.band,
+        G = LF.game,
+        known = G.given(A.S, A.tale.n),
+        wrong = known.find(([id, at]) => P.board[id] + '' !== at + ''),
+        free = G.owned(P).filter(id => !known.some(k => k[0] === id));
+      // whoever Kraka has named goes where she says. Then the others trade squares until it works
+      if (wrong || (G.boardKey(P) === tried && free.length)) {
+        if (wrong) G.place(P, ...wrong);
+        else {
+          let at;
+          do at = [shift % 3, (shift * 2 + Math.floor(shift / 15)) % 5];
+          while (++shift && known.some(k => k[1] + '' === at + ''));
+          G.place(P, free[shift % free.length], at);
+        }
+        A.replaced();
+        wait = 1.5;
+        return;
+      }
+      tried = G.boardKey(P);
+      tap($('#go'), 2);
+      return;
+    }
     if (A.placing) {
       const bench = LF.game.owned(S).filter(id => !S.board[id]),
         free = LF.game.places(S) - Object.keys(S.board).length;
       if (!Object.keys(S.board).length) {
         LF.game.place(S, 'ragna', [2, 2]);
+        A.replaced();
+        wait = 2;
+        return;
+      }
+      // the move that wins, as Kraka has named it
+      if (U.way?.key === LF.game.boardKey(S)) {
+        LF.game.place(S, U.way.id, U.way.at);
         A.replaced();
         wait = 2;
         return;
@@ -151,14 +195,43 @@ const sitDown = ({ large, so }) => {
       tap($('#go'), 2);
       return;
     }
+    // something floats by: out with it, and read what it is
+    if (LF.sail.phase === 'wait')
+      for (const t of LF.sail.afloat) {
+        const M = LF.sail,
+          [x, y] = M.lies(t),
+          b = M.cv.getBoundingClientRect(),
+          at = {
+            clientX: b.left + (x - M.x) * M.z + M.w / 2,
+            clientY: b.top + (y - M.y) * M.z + M.ay - 14,
+            pointerId: 1,
+            bubbles: true,
+          };
+        if (document.elementFromPoint(at.clientX, at.clientY) !== M.cv) continue;
+        M.cv.dispatchEvent(new PointerEvent('pointerdown', at));
+        wait = 3;
+        return;
+      }
     if (LF.sail.stay && tap($('#rivergo'), 1)) return;
     if (U.down) {
       if (tap($('#wall .go'), 1) || tap($('#wall [data-do="fire"]'), 1)) return;
+      if (U.way && tap($('#wall [data-do="arrange"]'), 1)) return;
       if ($('.q.every.call') && tap($('.q.every'), 2)) return;
       tap($('#wall [data-do="earn"]'), 1);
       return;
     }
     if (LF.sail.open || !/march|fight/.test(A.phase)) return;
+    // she needs a moment to be noticed
+    if (LF.magpie.fly?.t > 1.6 && LF.magpie.fly.t < 6) {
+      const cv = $('#scene'),
+        b = cv.getBoundingClientRect(),
+        [x, y] = LF.scene.toScreen(...LF.magpie.at);
+      cv.dispatchEvent(
+        new PointerEvent('pointerdown', { clientX: b.left + x, clientY: b.top + y, pointerId: 1, bubbles: true }),
+      );
+      wait = 1.5;
+      return;
+    }
     if ($('#retry').classList.contains('ready') && tap($('#retry'), 1)) return;
     // somebody new sits on the bench, and there is room
     if (
@@ -167,6 +240,27 @@ const sitDown = ({ large, so }) => {
       tap($('#arrange'), 2)
     )
       return;
+    // there is a faster way, says the plate: down to the fire. Or another line-up wins: they go once more, and then Kraka names it
+    const way = U.behind && U.aim(S).way,
+      waits = way === 'levels';
+    if (way === 'burn' && !U.tab && U.age > 6 && tap($('#goal'), 3)) {
+      heard.push('goes to the fire');
+      inTab = 0;
+      return;
+    }
+    if (way === 'move' && U.told === S.wall && !U.tab && U.age > 6 && tap($('#retry'), 1)) return;
+    // time for a tale: the book lies there, and nothing else is going on
+    if (seen($('#tell')) && waits && ($('#tell.call') || U.age > 25) && LF.magpie.in > 3) {
+      tap($('#tell'), 2);
+      return;
+    }
+    const mug = U.tab === 'saga' && waits && all('.mugs button:not(.whole)').at(-1);
+    if (mug) {
+      heard.push(`sits down. ${$('#goal').innerText.replace(/\s+/g, ' ')}`);
+      mug.click();
+      wait = 3;
+      return;
+    }
     if (U.tab) {
       if (inTab++ < 4) {
         const b = all('#panel .btn').find(
@@ -228,9 +322,10 @@ while (minute < until) {
       await new Promise(r => V.really(r, 0));
       fresh = window.fresh();
     }
-    return { fresh, minute: V.now / 60e3, stage: LF.app.S.stage, best: LF.app.S.best };
+    return { fresh, minute: V.now / 60e3, stage: LF.app.S.stage, best: LF.app.S.best, heard: heard.splice(0) };
   });
   minute = now.minute;
+  for (const s of now.heard) told.push(`      ${minute.toFixed(1)} min: ${s}`);
   if (Math.floor(minute) > noted) {
     noted = Math.floor(minute);
     await page.evaluate(() => LF.save.store(LF.app.S));

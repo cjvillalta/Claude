@@ -197,6 +197,8 @@ for (const l of [...W.cub.fed, ...W.cub.home, ...Object.values(W.cub.gifts), W.c
   slots(l, ['cub', 'hero', 'her', 'n'], 'the cub');
 for (const l of [...W.forge.lines, ...W.forge.named]) slots(l, ['thing', 'hero', 'She', 'n'], 'the forge');
 for (const l of Object.values(W.giant.results).flat()) slots(l, ['seconds'], 'the gate');
+const guesses = l =>
+  /!|\b(think|guess|suppose|maybe|perhaps|probably|might|wonder|believe|hope|seem|expect)/i.test(l || '');
 /* the small things in the rivers: six in each, never by a boss, every one in the water with a line of Kraka's, who never guesses */
 file('assets/map/found.webp', 'the shelf');
 file('assets/map/floes.webp', 'the shelf');
@@ -221,9 +223,84 @@ for (const h of LF.halls) {
       k = (p[0] - y) / (p[0] - q2[0]),
       bank = s => p[s] + (q2[s] - p[s]) * k;
     if (!(x > bank(1) + 45 && x < bank(2) - 45)) bad(t.id, 'lies on land, at', x, y);
-    for (const l of [t.line, t.settle, t.raid])
-      if (/!|\b(think|guess|suppose|maybe|perhaps|probably|might|wonder|believe|hope|seem|expect)/i.test(l || ''))
-        bad('Kraka guesses about', t.id);
+    for (const l of [t.line, t.settle, t.raid]) if (guesses(l)) bad('Kraka guesses about', t.id);
+  }
+}
+/* what the map says a boss is guarding: every word and icon is there, and beating him really brings it */
+{
+  const G = LF.game,
+    S = G.fresh(0),
+    page = fs.readFileSync(path.join(root, 'index.html'), 'utf8'),
+    icons = eval(
+      '(' + fs.readFileSync(path.join(root, 'src/view/sail.js'), 'utf8').match(/GUARDED = (\{[^}]*\})/)[1] + ')',
+    );
+  for (let n = 10; n <= 200; n += 10) {
+    const said = new Map(G.guarded(S, n)),
+      hall = LF.cairn(n).hallBoss && LF.cairn(n).hall.id,
+      places = G.places(S);
+    for (const [k, v] of said) {
+      if (!(k === 'named' ? LF.pieces[v]?.name : v ? T.guards[k]?.[v] : T.guards[k]))
+        bad('no word for what the boss of stage', n, 'is guarding:', k, v ?? '');
+      const icon = k === 'named' ? LF.pieces[v]?.kind : icons[k] || k;
+      if (!page.includes(`id="i-${icon}"`)) bad('no icon called', icon, 'for the boss of stage', n);
+    }
+    S.stage = S.best = S.runBest = n;
+    const got = G.bossFirst(S, n);
+    if (got.kit ? !said.has(got.kit) : ['weapon', 'armour', 'keepsake'].some(k => said.has(k)))
+      bad('the boss of stage', n, 'brings', got.kit || 'no new gear', 'and the map says something else');
+    if (!!got.named !== said.has('named')) bad('the map and the boss of stage', n, 'differ about a piece with a name');
+    if (got.feathers !== said.get('feathers')) bad('the map and the boss of stage', n, 'differ about feathers');
+    if (hall) G.choose(S, hall, 'settle');
+    if (G.places(S) !== (said.get('place') || places)) bad('the map and the boss of stage', n, 'differ about a place');
+    if (!!G.join(S).length !== said.has('somebody')) bad('the map and the boss of stage', n, 'differ about who joins');
+    if (G.guarded(S, n).length) bad('the boss of stage', n, 'still guards something after he fell');
+  }
+}
+/* the plate that shows who beat them, and the magpie: Kraka's words, and a face for every boss */
+need(T.goal, 'count levels level pay raise move falls fall strong cap far leave', 'the plate');
+need(T.magpie, 'first caught', 'the magpie');
+for (const l of [...Object.values(T.goal), T.magpie.first, ...T.magpie.caught]) {
+  slots(l, ['n', 'cap', 'silver'], 'the plate or the magpie');
+  if (guesses(l)) bad('Kraka guesses:', l);
+}
+for (let n = 10; n <= 200; n += 10) {
+  const boss = LF.cairn(n).place.boss;
+  if (!LF.film[boss]?.down?.idle1) bad('no face for', boss, 'on the plate');
+}
+/* a boss told again: everybody in the tale can join by then or is a guest, the usual line-up wins the first telling and Kraka's own all nine. When a boss or a hero has changed, tools/tell.mjs works it out anew */
+{
+  const G = LF.game,
+    W = LF.lines.retold;
+  need(W, 'opens rule each lost won nine beyond stood bosses', 'a boss told again');
+  need(
+    T.retold,
+    'name nth telling short go again skip enough bigger more ask right lost fell told asFar written',
+    'a tale',
+  );
+  if (W.each.length !== 10) bad('Kraka needs a line for each of nine tellings and one for whatever comes after');
+  file('assets/faces/bosses.webp', 'the bosses’ faces (tools/pack-mugs.mjs)');
+  const lines = [W.opens, W.rule, W.stood, ...W.each, ...W.lost, ...W.won, ...W.nine, ...W.beyond];
+  for (let n = 10; n <= 200; n += 10) {
+    const q = LF.tellings[n],
+      boss = LF.cairn(n).place.boss,
+      wins = (P, k) => G.tellFight(P, k).finish().win;
+    if (!q || !W.bosses[n]) {
+      bad('Kraka can’t tell of', boss, 'again');
+      continue;
+    }
+    lines.push(W.bosses[n].guests, W.bosses[n].left);
+    if (q.cast.length < q.places || new Set(q.cast).size < q.cast.length) bad('too few people in the tale of', boss);
+    for (const id of q.cast) if (!LF.heroes[id]) bad('nobody called', id, 'in the tale of', boss);
+    if (Object.keys(q.line).length !== q.places || Object.keys(q.line).some(id => !q.cast.includes(id)))
+      bad('Kraka’s line-up for', boss, 'isn’t made of the people in the tale');
+    if (!wins(G.sit({ ...q, n }), 1)) bad('the usual line-up loses the first telling of', boss);
+    const P = G.sit({ ...q, n }, q.line);
+    for (let k = 1; k <= LF.economy.retold.nine; k++)
+      if (!wins(P, k)) bad('Kraka’s own line-up loses telling', k, 'of', boss);
+  }
+  for (const l of lines) {
+    slots(l, ['who', 'left', 'hero'], 'a boss told again');
+    if (!l || guesses(l) || /!/.test(l)) bad('Kraka wouldn’t say', l);
   }
 }
 for (const id of E.shop.bundle.heroes) if (!LF.heroes[id]) bad('nobody called', id, 'in the bundle');

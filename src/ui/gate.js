@@ -156,7 +156,7 @@
       this.meter(d.querySelector('.result'), sum, '.row');
       d.querySelector('[data-back]').onclick = () => {
         this.close();
-        LF.app.leaveGate();
+        LF.app.leave();
       };
       d.querySelector('[data-again]').onclick = () => {
         this.close();
