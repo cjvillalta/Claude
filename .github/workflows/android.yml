@@ -5,7 +5,16 @@ name: Android
 on:
   push:
     branches: [main, claude/**]
-    paths: [phone/**, package-lock.json, tools/build.mjs, src/platform/phone.js, .github/workflows/android.yml]
+    paths:
+      [
+        phone/android/**,
+        phone/make.mjs,
+        phone/maker.json,
+        package-lock.json,
+        tools/build.mjs,
+        src/platform/phone.js,
+        .github/workflows/android.yml,
+      ]
   workflow_dispatch:
 jobs:
   build:

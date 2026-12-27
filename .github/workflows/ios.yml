@@ -5,7 +5,17 @@ name: iPhone
 on:
   push:
     branches: [claude/**]
-    paths: [phone/**, package-lock.json, tools/build.mjs, src/platform/phone.js, .github/workflows/ios.yml]
+    paths:
+      [
+        phone/ios/**,
+        phone/icons/**,
+        phone/make.mjs,
+        phone/maker.json,
+        package-lock.json,
+        tools/build.mjs,
+        src/platform/phone.js,
+        .github/workflows/ios.yml,
+      ]
   workflow_dispatch:
 jobs:
   build:
