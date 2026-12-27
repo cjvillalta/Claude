@@ -41,7 +41,7 @@
       LF.saga.names(S);
       LF.tale.catchUp(S);
       Sc.init($('#scene'));
-      Sc.sound = (n, x) => LF.audio.play(n, x === undefined ? 0 : x / 195 - 1);
+      Sc.sound = (n, x, soft) => LF.audio.play(n, x === undefined ? 0 : x / 195 - 1, soft);
       Sc.onOath = id => {
         if (this.battle.units.some(u => u.boss) && performance.now() - (this.cutAt || 0) > 3500) {
           this.cutAt = performance.now();

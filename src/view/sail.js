@@ -160,7 +160,7 @@
     },
     /* the stop the boat is at or on its way to. Past the fires they know, that's the one where they get out */
     get next() {
-      return this.looking ? Math.ceil(this.at) : clamp((this.until || 0) - this.base, this.to, 50);
+      return this.looking ? Math.max(1, Math.ceil(this.at)) : clamp((this.until || 0) - this.base, this.to, 50);
     },
 
     /* ---------- the river as a line ---------- */
@@ -1525,6 +1525,36 @@
         edge = p[0] + p[2] * (n % 10 ? 46 : 70);
       return (wide + 4) / this.near > (p[2] > 0 ? MAP - edge : edge) ? -p[2] : p[2];
     },
+    /* the room a stop takes up with its fire: left, top, right, foot. cairn() draws it there */
+    room(n) {
+      const [x, y] = this.R.cairns[n - 1],
+        w = this.H.wide * (n % 10 ? 1 : 1.45),
+        name = this.H.art(n),
+        b = LF.mapMarks[name],
+        up = (w * b[3]) / b[2];
+      if (name === 'lantern') return [x - w * 0.3, y + 5 - up, x + w * 0.42, y + 8];
+      const high = w * (name === 'ladder' ? 0.62 : 0.86),
+        fire = b.length > 4 ? x + (b[4] / b[2] - 0.5) * w : x,
+        foot = b.length > 4 ? y + 5 - (1 - b[5] / b[3]) * up : y + 8 - up * 0.93;
+      return [
+        Math.min(x - w * 0.4, fire - high * 0.25),
+        foot - high * 0.9,
+        Math.max(x + w * 0.4, fire + high * 0.25),
+        y + 8,
+      ];
+    },
+    /* a name keeps clear of its neighbours' fires: how far up (less than 0) or down it goes for that. top and foot: where it would stand */
+    clear(n, x, w, top, foot) {
+      let by = 0;
+      for (const m of [n - 1, n + 1]) {
+        if (!this.R.cairns[m - 1]) continue;
+        const [x0, y0, x1, y1] = this.room(m),
+          up = y0 - foot,
+          down = y1 - top;
+        if (x + w / 2 > x0 && x - w / 2 < x1 && by > up && by < down) by = -up < down ? up : down;
+      }
+      return by;
+    },
     /* names stand beside their cairn. The next stop's name comes first; the others give way to it, and to each other, and one that finds no room is left out */
     names(c, top, bot) {
       const next = this.next,
@@ -1559,6 +1589,9 @@
           away = n < next ? 1 : -1;
         let y = p[1] - (boss ? 40 : 24) - tall / 2 + size * 0.32,
           push = 0;
+        const fire = () => this.clear(n, x, w, y - size * 0.78, y + tall + size * 0.26),
+          by = fire();
+        if (Math.abs(by) < 112) y += by;
         for (const b of put) {
           const over = Math.min(x + w / 2, b.x1) - Math.max(x - w / 2, b.x0),
             deep = away > 0 ? b.y1 - (y - size * 0.78) : y + tall + size * 0.26 - b.y0,
@@ -1568,7 +1601,11 @@
           y += away * k;
           push += k;
         }
-        let a = here ? 1 : clamp(1 - Math.abs(x - on) / (w * 0.3), 0, 1) * clamp(1 - (push - 16 * u) / (10 * u), 0, 1);
+        let a = here
+          ? 1
+          : clamp(1 - Math.abs(x - on) / (w * 0.3), 0, 1) *
+            clamp(1 - (push - 16 * u) / (10 * u), 0, 1) *
+            clamp(2 - Math.abs(fire()) / (7 * u), 0, 1);
         if (side !== p[2]) {
           // out over the water it makes way for the boat
           const dx = Math.abs(x - me.x) - w / 2 - 62,

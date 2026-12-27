@@ -737,10 +737,10 @@
         } else if (e.k === 'trick') this.trick(e, snd);
         else if (e.k === 'oath') {
           const f = this.fig(e.u),
-            h = LF.heroes[f.id];
-          VW.begin(this, f);
+            h = LF.heroes[f.id],
+            first = VW.begin(this, f);
           this.say(f, h.oath.says, h.field[0], 1.5, true);
-          snd('oath', f.x);
+          snd(f.id, f.x, first ? 1 : 0.5);
           this.onOath?.(f.id);
           if (this.battle.units.some(u => u.boss)) this.hold = 0.12;
         } else if (e.k === 'net') snd('net');

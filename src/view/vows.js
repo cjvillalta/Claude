@@ -1094,9 +1094,11 @@
           () => ({ skeggi: swing, ragna: plume, groa: petal })[id]?.(),
         ]);
     },
-    /* somebody begins an Oath. The large sign shows for one at a time */
+    /* somebody begins an Oath. The large sign shows for one at a time. Gives back whether it is theirs */
     begin(s, f) {
-      s.vows.push({ f, id: f.id, act: f.u.act, t: 0, large: !s.vows.some(q => q.large && q.t < 0.75) });
+      const large = !s.vows.some(q => q.large && q.t < 0.75);
+      s.vows.push({ f, id: f.id, act: f.u.act, t: 0, large });
+      return large;
     },
     update(s, dt) {
       s.toKeep.shift()?.(); // one picture at a time, long before it is needed

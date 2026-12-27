@@ -127,6 +127,7 @@
       box.classList.add('in');
       box.innerHTML = `<b>${a.name}</b><span class="rank" style="color:${LF.ranks[a.rank].col}">${LF.ranks[a.rank].name}</span><p>${road ? `Joins the band<br>${met}` : r.fresh ? 'New to the fire' : r.marks ? `Every verse is written: ${r.marks} marks instead` : r.star ? `${r.star} stars` : `Another verse, ${r.n} of ${need}`} ${road ? '' : stars(G.stars(r.n), 4)}</p>`;
       LF.audio.play(a.rank === 'godbound' ? 'win' : r.fresh ? 'home' : 'level');
+      if (r.fresh) setTimeout(() => LF.audio.play(r.id), 450); // the sound of their Oath, so that it is known when it comes
       LF.services.haptic(a.rank === 'godbound' ? 'heavy' : 'light');
     };
     const next = () => {

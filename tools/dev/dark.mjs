@@ -276,6 +276,35 @@ check(
 await page.reload();
 await wait(1500);
 
+/* ---------- the boat waits where one river ends and the next one begins ---------- */
+await page.reload();
+await wait(1500);
+await begin(50);
+await win();
+await answer('settle');
+for (let i = 0; i < 60 && !(await waits()); i++) {
+  await tap();
+  await wait(200);
+}
+const mouth = () => see(() => [LF.sail.hall, LF.sail.at, LF.sail.phase].join());
+check(
+  'after a hall the boat waits at the mouth of the next river',
+  (await waits()) && /^keelroof,0,/.test(await mouth()),
+  await mouth(),
+);
+await page.tap('#where');
+await wait(700);
+check(
+  'and that one can be looked along as well',
+  await see(() => LF.sail.phase === 'look' && LF.sail.next === 1),
+  await mouth(),
+);
+await page.tap('#rivershut');
+await wait(500);
+check('and the boat still waits there', await waits(), await mouth());
+await page.tap('#rivergo');
+check('and sails on a tap', (await goesOn()) && (await see(() => LF.app.S.stage === 51)));
+
 /* ---------- the fire has burned down, and they wait in the hall ---------- */
 await begin(60, 40);
 const burn = async () => {

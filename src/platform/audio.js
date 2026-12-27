@@ -3,17 +3,7 @@
 (() => {
   const LF = globalThis.LF,
     LOUD = 0.46,
-    LEAST = {
-      hit: 0.05,
-      hurt: 0.08,
-      crit: 0.1,
-      shot: 0.06,
-      fall: 0.08,
-      coin: 0.05,
-      heavy: 0.15,
-      step: 0.15,
-      oath: 0.25,
-    };
+    LEAST = { hit: 0.05, hurt: 0.08, crit: 0.1, shot: 0.06, fall: 0.08, coin: 0.05, heavy: 0.15, step: 0.15 };
   /* how the air sounds in each hall: around which height, how wide, how strong, how often it swells. Wind over the fells, slow surf, wind in branches, a deep mine */
   const AIR = {
     fellsend: [430, 0.8, 0.1, 0.07],
@@ -130,12 +120,12 @@
       fetchPack().catch(() => {});
       rest();
     },
-    /* n: which sound. side: where on the screen it comes from, -1 left to 1 right. soft: less than 1 makes it quieter */
+    /* n: which sound. Every hero has one of their own, called like them. side: where on the screen it comes from, -1 left to 1 right. soft: less than 1 makes it quieter */
     play(n, side = 0, soft = 1) {
       const q = LF.noises[n];
       if (!pack || !on || !q || A.state !== 'running') return;
       const t = A.currentTime;
-      if (t - (last[n] ?? -1) < (LEAST[n] || 0.03)) return;
+      if (t - (last[n] ?? -1) < (LEAST[n] || (LF.heroes[n] ? 0.25 : 0.03))) return;
       last[n] = t;
       let i = Math.floor(Math.random() * q.at.length);
       if (i === had[n]) i = (i + 1) % q.at.length;

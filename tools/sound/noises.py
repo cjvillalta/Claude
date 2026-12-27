@@ -358,7 +358,8 @@ def call(notes, bright=0.75, long=1.0):
     return room(mix(*x), long, 0.34, 2800)
 
 
-def oath(i):
+def horncall(i):
+    '''Ingolf's Oath: the horn for a god who isn't there to hear it'''
     return [
         lambda: call([('D4', 0.17, 0.8), ('G4', 0.62, 1)]),
         lambda: call([('G3', 0.17, 0.85), ('D4', 0.62, 1)]),
@@ -894,6 +895,286 @@ def chain(i):
     )
 
 
+# ---------- the heroes' Oaths: what is heard while the sign of their god lights up. What they do comes half a second later, and has a sound of its own (slam, net, shot) ----------
+def light(x, wet=0.26, long=1.1, damp=3600, bells=1.0):
+    '''what they all have in common: a breath of air drawn in, and two bells far away'''
+    return room(
+        mix(
+            (x, 0, 1),
+            (swish(0.55, lambda u: 420 + 2300 * u**1.6, 0.8, lambda u: u**1.3 * min(1, (1 - u) / 0.12)), 0, 0.2),
+            (B.bell(hz('D6'), 0.6, 1.0), 0.03, 0.17 * bells),
+            (B.bell(hz('G6'), 0.5, 0.9), 0.16, 0.12 * bells),
+        ),
+        long,
+        wet,
+        damp,
+    )
+
+
+def falcon(i):
+    '''Ragna: two beats of a wing, and a falcon'''
+    n = 0.62
+    t = T(n)
+    u = t / n
+    f = hz('D7') * 2 ** (0.42 * np.sin(np.pi * np.minimum(1, u * 1.15)) ** 0.7 - 0.5 * np.maximum(0, u - 0.55))
+    f *= 1 + 0.02 * np.sin(2 * np.pi * 31 * t) * (0.3 + u)  # it is hoarse
+    p = np.cumsum(f) / SR
+    cry = np.sin(2 * np.pi * p) + 0.55 * np.sin(4 * np.pi * p) + 0.24 * np.sin(6 * np.pi * p)
+    cry = (cry + 0.5 * top(band(R.normal(0, 1, len(t)), 3000, 2))) * rise(t, 0.03) * (1 - u) ** 0.8
+    beat = lambda g: swish(0.24, lambda u: 260 + 520 * np.sin(np.pi * u), 0.9, lambda u: np.sin(np.pi * u) ** 1.4) * g
+    return short(
+        light(
+            mix(
+                (beat(1), 0, 0.8),
+                (thump(96, 58, 0.16, 0.03, 0.05), 0.08, 0.5),
+                (beat(1), 0.21, 0.9),
+                (thump(96, 58, 0.16, 0.03, 0.05), 0.29, 0.6),
+                (top(cry), 0.36 + 0.03 * i, 0.5),
+            ),
+            0.4,
+            1.5,
+        ),
+        1.6,
+    )
+
+
+def shake(i):
+    '''Bersi: a hand on it. The flat of a hand on an old shield, and a hall full of men who heard it'''
+    k = top(modes(int(SR * 0.3), ((118, 1, 0.075), (201, 0.7, 0.05), (322, 0.4, 0.03), (610, 0.22, 0.012))))
+    return short(
+        light(
+            mix(
+                (top(B.choir(hz('D3'), 1.2, 0.9, 'oh')), 0, 0.5),
+                (top(B.choir(hz('G3'), 1.1, 0.8, 'oh')), 0.06, 0.32),
+                (k, 0.42, 1),
+                (thump(150, 54, 0.4, 0.035, 0.11), 0.42, 1.1),
+                (crack(0.06, 1500, 0.8, 0.006), 0.42, 0.35),
+            ),
+            0.3,
+            1.2,
+            2600,
+            0.6,
+        ),
+        1.5,
+    )
+
+
+def surf(i):
+    '''Thyra: the sea lifts itself up'''
+    return short(
+        light(
+            mix(
+                (
+                    swish(
+                        1.2,
+                        lambda u: 240 + 1100 * min(1, u * 1.9) ** 1.6,
+                        1.1,
+                        lambda u: (u / 0.45) ** 1.7 if u < 0.45 else max(0, 1 - (u - 0.45) / 0.55) ** 1.6,
+                    ),
+                    0,
+                    1,
+                ),
+                (thump(92, 40, 0.6, 0.07, 0.16), 0.5, 0.8),
+                (top(bubbles(0.9, 120, lambda u: 1 - u)), 0.5, 0.4),
+                (B.horn(hz('D3'), 0.75, 0.6, 0.25), 0.05, 0.3),
+            ),
+            0.24,
+            1.0,
+            3200,
+            0.8,
+        ),
+        1.5,
+    )
+
+
+def frost(i):
+    '''Yrsa: ice grows, and a string is drawn'''
+    n = [('G6', 'D7', 'G7'), ('D7', 'G6', 'D7')][i]
+    return short(
+        light(
+            mix(
+                (grains(0.75, 210, 3200, 9500, 0.0012, lambda u: u**0.8, 1.5), 0, 0.6),
+                (creak(0.42, 26, 64, 520), 0.06, 0.3),
+                *[(B.bell(hz(k), 0.9, 1.1), 0.08 + 0.13 * j, 0.42 - 0.06 * j) for j, k in enumerate(n)],
+                (swish(0.6, lambda u: 5200 + 2600 * u, 0.5, lambda u: u**1.5 * min(1, (1 - u) / 0.1)), 0, 0.28),
+            ),
+            0.4,
+            1.6,
+            7000,
+        ),
+        1.5,
+    )
+
+
+def toll(i):
+    '''Dagny: a bell in a house without windows, and a breath'''
+    t = T(1.7)
+    f = hz('D3')
+    b = sum(
+        a * np.sin(2 * np.pi * f * k * t + p) * np.exp(-t / d)
+        for k, a, d, p in (
+            (1, 1, 0.9, 0),
+            (2.0, 0.7, 0.62, 1),
+            (2.4, 0.42, 0.42, 2),
+            (3.0, 0.34, 0.36, 0.5),
+            (4.02, 0.26, 0.26, 1.7),
+            (5.4, 0.15, 0.14, 0.2),
+        )
+    )
+    return short(
+        light(
+            mix(
+                (top(b * rise(t, 0.004)), 0.02, 1),
+                (crack(0.05, 900, 0.8, 0.01), 0.02, 0.3),
+                (top(B.choir(hz('D4'), 1.1, 0.6, 'oo')), 0.18, 0.26),
+                (swish(0.9, lambda u: 900 - 300 * u, 0.7, lambda u: np.sin(np.pi * u) ** 1.6), 0.1, 0.22),
+            ),
+            0.42,
+            1.9,
+            2400,
+            0.35,
+        ),
+        1.8,
+        0.7,
+    )
+
+
+def thunder(i):
+    '''Jorunn: once on the anvil, and it answers from above'''
+    n = 1.4
+    t = T(n)
+    q = np.fft.irfft(np.fft.rfft(R.normal(0, 1, len(t))) * (np.fft.rfftfreq(len(t), 1 / SR) < 9), len(t))
+    roll = low(white(n)[: len(t)], 240) * (0.55 + 0.6 * np.clip(q / np.abs(q).max() + 0.2, 0, 1)) * rise(t, 0.03)
+    roll *= np.exp(-t / 0.42)
+    return short(
+        light(
+            mix(
+                (top(B.anvil(0.8, 1174.7)), 0.02, 0.62),
+                (top(roll), 0.42, 1.25),
+                (crack(0.4, 1900, 0.35, 0.05), 0.44, 0.6),
+                (grains(0.35, 260, 700, 4200, 0.003, lambda u: (1 - u) ** 1.2), 0.44, 0.45),
+                (thump(110, 36, 0.8, 0.06, 0.2), 0.45, 1),
+            ),
+            0.3,
+            1.7,
+            2600,
+            0.5,
+        ),
+        1.8,
+        0.7,
+    )
+
+
+def table(i):
+    '''Hakon: planks on trestles, and a hall that sits down'''
+    k = lambda f: top(
+        modes(int(SR * 0.24), ((f, 1, 0.05), (f * 1.71, 0.65, 0.032), (f * 2.62, 0.4, 0.018), (f * 5.1, 0.2, 0.007)))
+    )
+    return short(
+        light(
+            mix(
+                (k(262), 0.03, 0.55),
+                (k(220), 0.2, 0.7),
+                (k(174), 0.37, 0.85),
+                (k(131), 0.5, 1),
+                (thump(132, 50, 0.4, 0.035, 0.1), 0.5, 1),
+                (creak(0.36, 30, 70, 430), 0.1, 0.25),
+                (top(B.choir(hz('D3'), 0.9, 0.7, 'oh')), 0.1, 0.22),
+            ),
+            0.24,
+            0.9,
+            2800,
+            0.6,
+        ),
+        1.4,
+    )
+
+
+def axe(i):
+    '''Skeggi: an oak gives way, and the axe goes right round'''
+    return short(
+        light(
+            mix(
+                (creak(0.5, 22, 58, 300), 0, 0.6),
+                (
+                    swish(
+                        0.6, lambda u: 260 + 1500 * np.sin(np.pi * u) ** 1.5, 0.7, lambda u: np.sin(np.pi * u) ** 1.3
+                    ),
+                    0.2,
+                    1,
+                ),
+                (grains(0.8, 130, 1800, 6500, 0.002, lambda u: np.sin(np.pi * u), 1.8), 0.4, 0.5),
+                (swish(0.8, lambda u: 3400 - 900 * u, 0.8, lambda u: np.sin(np.pi * u) ** 1.4), 0.4, 0.26),
+            ),
+            0.22,
+            0.9,
+            3400,
+            0.7,
+        ),
+        1.4,
+    )
+
+
+def carve(i):
+    '''Valgard: four strokes of a knife, a string for each'''
+    n = [('D4', 'G4', 'D5', 'G5'), ('G4', 'D4', 'G4', 'D5')][i]
+    x = []
+    for j, k in enumerate(n):
+        w = 0.02 + 0.125 * j
+        x += [
+            (swish(0.09, lambda u: 2300 + 900 * u, 0.6, lambda u: np.sin(np.pi * u) ** 0.8), w, 0.5),
+            (B.lyre(hz(k), 1.0, 0.85, 1.6, 0.6), w + 0.05, 0.75),
+        ]
+    return short(light(mix(*x), 0.36, 1.3, 3800, 0.6), 1.5)
+
+
+def blaze(i):
+    '''Eldrid: pitch catches'''
+    n = 1.2
+    t = T(n)
+    q = np.fft.irfft(np.fft.rfft(R.normal(0, 1, len(t))) * (np.fft.rfftfreq(len(t), 1 / SR) < 16), len(t))
+    roar = low(high(white(n)[: len(t)], 70), 520) * (1 + 0.9 * q / np.abs(q).max())
+    roar *= np.minimum(1, t / 0.34) ** 1.5 * np.exp(-np.maximum(0, t - 0.4) / 0.28)
+    return short(
+        light(
+            mix(
+                (crack(0.12, 2600, 0.6, 0.012), 0.01, 0.3),
+                (top(roar), 0.03, 1),
+                (
+                    swish(0.8, lambda u: 380 + 1500 * np.sin(np.pi * u) ** 1.4, 0.9, lambda u: np.sin(np.pi * u)),
+                    0.05,
+                    0.75,
+                ),
+                (grains(1.0, 60, 900, 5200, 0.0026, lambda u: 1 - 0.7 * u, 1.3), 0.1, 0.6),
+            ),
+            0.18,
+            0.8,
+            3200,
+            0.5,
+        ),
+        1.3,
+    )
+
+
+def dawn(i):
+    '''Groa: it gets light'''
+    n = [('G4', 'D5', 'G5', 'D6'), ('D4', 'G4', 'D5', 'G5')][i]
+    return short(
+        light(
+            mix(
+                *[(B.lyre(hz(k), 1.3, 0.75, 2.2, 0.5), 0.02 + 0.105 * j, 0.7) for j, k in enumerate(n)],
+                (top(B.choir(hz('G4'), 1.2, 0.7, 'ah')), 0.1, 0.34),
+                (top(B.choir(hz('D5'), 1.1, 0.6, 'ah')), 0.2, 0.22),
+                (B.flute(hz('G5'), 0.8, 0.5, 0.8), 0.42, 0.16),
+            ),
+            0.4,
+            1.7,
+            4200,
+        ),
+        1.7,
+    )
+
+
 # ---------- how many of each, how loud (dB, the loudest is 0), and whether its height may vary a little ----------
 ALL = [
     ('hit', hit, 5, -8, 1),
@@ -908,7 +1189,7 @@ ALL = [
     ('leap', leap, 1, -8, 1),
     ('net', net, 1, -8, 1),
     ('step', step, 4, -22, 1),
-    ('oath', oath, 3, -8, 0),
+    ('ingolf', horncall, 3, -8, 0),
     ('boss', boss, 1, -3, 0),
     ('win', win, 1, -2, 0),
     ('lose', lose, 1, -3, 0),
@@ -933,6 +1214,17 @@ ALL = [
     ('bite', bite, 2, -5, 1),
     ('out', out, 3, -15, 1),
     ('chain', chain, 1, -8, 1),
+    ('ragna', falcon, 2, -8, 1),
+    ('bersi', shake, 1, -7, 1),
+    ('thyra', surf, 1, -7, 1),
+    ('yrsa', frost, 2, -10, 0),
+    ('dagny', toll, 1, -7, 0),
+    ('jorunn', thunder, 1, -5, 1),
+    ('hakon', table, 1, -7, 1),
+    ('skeggi', axe, 1, -8, 1),
+    ('valgard', carve, 2, -8, 0),
+    ('eldrid', blaze, 1, -7, 1),
+    ('groa', dawn, 2, -8, 0),
 ]
 
 

@@ -218,6 +218,7 @@ for (const m of src.matchAll(/(?:audio\.play|\bsnd)\(([^;]*?)\)/g))
     .replace(/^.*\?(?=[^?]*:)/, '')
     .matchAll(/'([a-z]+)'/g))
     if (!LF.noises[q[1]]) bad('no sound called', q[1]);
+for (const id of LF.heroOrder) if (!LF.noises[id]) bad('no sound for the Oath of', id);
 file('assets/sound/noises.mp3', 'the sounds');
 for (const n of new Set(
   src
