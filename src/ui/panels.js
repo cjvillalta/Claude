@@ -73,7 +73,7 @@
       p.classList.toggle('many', this.crowded(S));
       p.innerHTML =
         LF.heroOrder
-          .filter(id => S.board[id])
+          .filter(id => S.board[id] && !LF.app.unmet(id))
           .map(
             id =>
               `<button class="q" data-id="${id}" style="${colours(id)};background-image:url(${face(id)})"><i></i><em></em></button>`,
@@ -118,9 +118,10 @@
           this.refresh();
         };
       const box = p.querySelector('.cards'),
-        on = id => (S.board[id] ? 0 : S.heroes[id] ? 1 : 2);
+        ours = id => S.heroes[id] && !LF.app.unmet(id),
+        on = id => (!ours(id) ? 2 : S.board[id] ? 0 : 1);
       for (const id of LF.heroOrder.slice().sort((a, b) => on(a) - on(b))) {
-        const own = S.heroes[id],
+        const own = ours(id),
           h = H[id];
         if (h.soon || (!own && (h.join ? h.join > S.best + 11 : S.best < E.draws.from))) continue;
         const c = el(
@@ -541,7 +542,7 @@
     },
     band(S) {
       for (const [id, c] of this.cards) {
-        if (!S.heroes[id]) continue;
+        if (!S.heroes[id] || LF.app.unmet(id)) continue;
         const lv = S.heroes[id].lv,
           k = G.canRaise(S, id, this.step || 9999),
           room = G.cap(S) - lv,

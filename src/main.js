@@ -42,6 +42,7 @@
       LF.tale.catchUp(S);
       Sc.init($('#scene'));
       Sc.sound = (n, x, soft) => LF.audio.play(n, x === undefined ? 0 : x / 195 - 1, soft);
+      Sc.hidden = f => !f.side && this.unmet(f.id);
       Sc.onOath = id => {
         if (this.battle.units.some(u => u.boss) && performance.now() - (this.cutAt || 0) > 3500) {
           this.cutAt = performance.now();
@@ -161,6 +162,10 @@
       LF.audio.play('tap');
       U.refresh();
     },
+    /* somebody who is with the band already, but whom the player only meets in the scene on the way to the next fight. Until then nothing on the screen gives them away */
+    unmet(id) {
+      return !this.placing && this.newcomers.includes(id);
+    },
     /* something said once, ever */
     once(key, fn) {
       if (this.S.told[key]) return false;
@@ -178,6 +183,8 @@
       if (first) LF.sail.stop();
       const S = this.S;
       this.tales = back ? [] : LF.tale.due(S, S.stage, 'before');
+      this.newcomers = this.tales.map(t => t.s.joins).filter(id => S.heroes[id]);
+      this.landed = null;
       LF.tale.warm(S);
       this.mapless = 0;
       const C = LF.cairn(S.stage),
@@ -198,8 +205,14 @@
       Sc.show(this.battle, C.place, S.stage);
       if (was && was !== C.place && !back) {
         U.title(C.place.name, C.again ? 'The same road, by moonlight' : T.places[C.place.name]);
-        if (!C.again && !first) this.once('arrive.' + C.place.realm, () => U.kraka(LF.river.arrive[C.place.name]));
+        const say = () => this.once('arrive.' + C.place.realm, () => U.kraka(LF.river.arrive[C.place.name]));
+        if (!C.again && !first) {
+          if (this.newcomers.length)
+            this.landed = say; // Kraka may well name them, so she waits until they have been met
+          else say();
+        }
       }
+      if (this.newcomers.length) U.build(); // no card yet for somebody the player is about to meet
       this.ahead();
       LF.audio.air(C.hall.id);
       if (S.stage > 2 && S.stage < 9 && Object.values(S.heroes).every(h => h.lv < 2) && $('.q.every:not([disabled])'))
@@ -288,6 +301,10 @@
     },
     advance(dt) {
       if (this.phase === 'march') {
+        if (Sc.hold > 0) {
+          Sc.hold -= dt;
+          return;
+        }
         this.part = Math.min(1, this.part + dt / E.timing.march);
         if ((this.stepIn -= dt) < 0) {
           this.stepIn = 0.24 + Math.random() * 0.08;
@@ -301,7 +318,8 @@
           this.tales = null;
           this.toldAt = this.S.stage;
           LF.tale.play(t, () => {
-            while (this.newcomers.length) this.joined(this.newcomers.shift());
+            for (const id of this.newcomers) this.joined(id);
+            this.landed?.();
           });
           return;
         }
@@ -508,7 +526,25 @@
       if (away) {
         U.toast(id, `<b>${h.name} joins you</b><br>${T.joins[id] || ''}`);
         bench();
-      } else U.later(() => U.meets(id, bench));
+      } else
+        U.later(() =>
+          U.meets(id, () => {
+            if (this.newcomers.includes(id)) this.arrives(id);
+            bench();
+          }),
+        );
+    },
+    /* the player has met them now: they walk up to their square, and their card goes to the others */
+    arrives(id) {
+      const f = Sc.figs.get(id);
+      this.newcomers = this.newcomers.filter(x => x !== id);
+      if (f) {
+        f.Z -= 3;
+        f.alpha = 0;
+        Sc.hold = 1;
+      }
+      U.build();
+      U.pop(id);
     },
     /* Raid or Settle, for the hall that has been won. It is asked until there is an answer, however often the phone goes dark in between */
     ask() {
@@ -564,7 +600,7 @@
     async toGate() {
       const S = this.S,
         g = G.giantNow(S);
-      if (this.going || this.atGate || !Object.keys(S.board).length) return;
+      if (this.going || this.atGate || !Object.keys(S.board).length || this.ask()) return;
       this.going = true;
       LF.audio.play('tap');
       await Promise.all([Sc.realm('utgard'), Sc.sheet(g.id)]);
@@ -640,6 +676,7 @@
     },
     /* the fire burns down, and the road starts again. On the map the fires go out first */
     rekindle() {
+      if (this.ask()) return; // first the hall that has just been won
       const S = this.S,
         was = S.runBest,
         got = G.rekindle(S);
@@ -673,7 +710,7 @@
         day = G.dayOf(Date.now());
       if (this.talk.length || Math.random() > 0.14) return;
       S.pairs = S.pairs?.day === day ? S.pairs : { day, had: [] };
-      const on = id => S.board[id.toLowerCase()],
+      const on = id => S.board[id.toLowerCase()] && !this.unmet(id.toLowerCase()),
         done = Object.values(S.choices),
         fits = K.together.filter(
           (t, i) =>

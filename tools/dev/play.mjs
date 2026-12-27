@@ -1,7 +1,7 @@
 /* play.mjs [first stage] [last stage] [seconds] [chance]: a tireless player. It plays the real game in a real browser with a clock of its own, some hundred times faster than life:
    puts the band on the board, taps through the scenes, answers the big questions, looks into every tab and presses whatever button is there. Now and then it shuffles the band, puts the phone away for hours, starts over or goes to the gate, and sometimes the phone closes the game in the middle of whatever it was doing.
    The foes are made weaker, so that it gets on. A player who starts further on has every hero. chance: a number that decides what it presses, so the same number always plays the same way.
-   It ends with a fault when the game threw an error, asked for a file that isn't there, forgot a question or a night's pay, or got stuck. W=360 H=640, LARGE=1, CALM=1: another screen, larger text, less movement */
+   It ends with a fault when the game threw an error, asked for a file that isn't there, forgot a question or a night's pay, showed a map that doesn't fill the screen, or got stuck. W=360 H=640, LARGE=1, CALM=1: another screen, larger text, less movement */
 import path from 'path';
 import { OUT, open } from './browser.mjs';
 import { clock } from './clock.mjs';
@@ -61,6 +61,13 @@ const sitDown = ({ first, chance, so, large, calm }) => {
       draw.call(this);
     };
   }
+  /* the map always reaches from one side of the screen to the other */
+  const { update } = M;
+  M.update = function (dt) {
+    update.call(this, dt);
+    if (this.open && !this.all && this.z * 1080 < this.w - 1)
+      A.S.forgot = `shows the fight beside the map (${this.phase})`;
+  };
   A.tune = () => {};
   const battle = G.battle;
   G.battle = function (...a) {

@@ -18,10 +18,25 @@
     'keelroof.raid': { 6: 'shoes' },
     'keelroof.the_hearthstone': { 0: 'lamp' },
     'keelroof.the_door_raid': { 0: 'shoes' },
+    'brightholt.settle': { 13: 'waits' },
+    'brightholt.raid': { 8: 'listens' },
     'brightholt.the_hearthstone': { 0: 'lamp' },
+    'silverdeep.settle': { 9: 'otter' },
+    'silverdeep.raid': { 6: 'whisker' },
     'silverdeep.the_hearthstone': { 0: 'lamp' },
   };
-  const SOUND = { coal: 'feed', morning: 'home', crooked: 'wave', prints: 'step', words: 'lead', sea: 'wave' };
+  const SOUND = {
+    coal: 'feed',
+    morning: 'home',
+    crooked: 'wave',
+    prints: 'step',
+    words: 'lead',
+    sea: 'wave',
+    waits: 'sit',
+    listens: 'woods',
+    otter: 'coin',
+    whisker: 'out',
+  };
   const CHANGED = { 'fellsend.settle': { fenrir: 'fenrir_free' } }; // who looks different in one scene: when Fenrir speaks here, the sword is out
   const shown = q => SHOWN[`${q.hall}.${q.s.id}`] || {};
   const painting = name => `assets/scenes/${name === 'lamp' ? 'vaka' : name}.webp`;

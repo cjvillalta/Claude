@@ -138,6 +138,46 @@ check('the band goes on', await goesOn(), await see(() => LF.app.phase));
 await again();
 check('nor after the next start', !(await asked()));
 
+await page.reload();
+await wait(1500);
+await begin(50);
+await see(() => {
+  const A = LF.app;
+  for (let i = 0; i < 4000 && A.phase !== 'choice'; i++) {
+    if (LF.tale.on) LF.tale.end();
+    A.advance(0.05);
+  }
+  A.rekindle();
+});
+await tap();
+await wait(300);
+check('they start over before the question has come: it comes first', await asked(), await see(() => LF.app.phase));
+check('and the fire has not burned down', await see(() => LF.app.S.runs === 0 && LF.app.S.stage === 51));
+
+/* ---------- somebody joins on the road ---------- */
+const hisCard = () => see(() => !!document.querySelector('#strip [data-id="bersi"]')),
+  hisScene = async () => {
+    for (let i = 0; i < 40 && !(await see(() => LF.tale.on)); i++) await wait(100);
+    return see(() => LF.tale.on && LF.tale.now.s.id === 'bersi_joins');
+  };
+await page.reload();
+await wait(1500);
+await begin(3);
+check(
+  'Bersi has joined, but nobody has met him: no card',
+  (await see(() => !!LF.app.S.heroes.bersi && !LF.tale.on)) && !(await hisCard()),
+);
+await again();
+check('closed before the scene: the scene still comes', await hisScene());
+check('and until then there is no card', !(await hisCard()));
+await tap();
+await wait(700);
+check('then he stands there large', await see(() => !!document.querySelector('#sheet .burn')));
+await wait(1200);
+await page.click('#sheet .burn');
+await wait(500);
+check('and after that he has his card', await hisCard(), await see(() => LF.app.newcomers));
+
 /* ---------- a hall that is won while the player is away ---------- */
 await begin(98);
 await dark(8);

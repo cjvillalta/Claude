@@ -104,7 +104,7 @@
           $('#wall .ash').hidden = false;
         }
       }
-      d.wait -= dt;
+      d.wait -= dt * (this.tab ? 3.5 : 1); // an open tab hides the card, so there is less to wait for
       const i = $('#wall [data-do="earn"] i');
       if (i) i.style.transform = `scaleX(${LF.sums.clamp(d.wait / WAIT, 0, 1)})`;
       return d.wait > 0;

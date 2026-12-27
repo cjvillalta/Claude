@@ -1,6 +1,7 @@
 /* minutes.mjs [minutes] [from minute] [columns]: the first minutes of a new game in pictures, some fifty times faster than life. It plays like somebody attentive who has never seen the game:
    reads what is said, taps what lights up, raises the band when there is silver, looks into every new tab. Each time something shows up for the first time (a scene, a card, a word from Kraka, a tab, a button) there is a picture,
    and the list says at which minute and what was new. So it shows what a new player meets, in which order, and where nothing new happens for too long. W=360 H=640, LARGE=1: another screen, larger text.
+   Large names over the board fade by the computer's own clock, so in these pictures they stay longer than they do in life.
    Every whole minute it notes how things stand, so that a later run can begin there: minutes.mjs 12 9 starts at minute 9 if an earlier run came that far */
 import fs from 'fs';
 import path from 'path';

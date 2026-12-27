@@ -123,6 +123,8 @@
     dockTo: 110,
     hud: 44,
     sharp: 3, // sharp: how many dots a point gets at the most (LF.app.tune)
+    hold: 0, // seconds in which everybody stands still
+    hidden: () => false, // is this somebody the player hasn't met yet?
     init(canvas) {
       this.canvas = canvas;
       this.c = canvas.getContext('2d');
@@ -184,6 +186,7 @@
           !f.side &&
           f.film &&
           f.alpha > 0.5 &&
+          !this.hidden(f) &&
           Math.abs(x - f.x) < 25 * f.s &&
           y < f.y + 9 &&
           y > this.headY(f) - 6 &&
@@ -328,7 +331,8 @@
           f.face = inward(hX);
           f.alpha = Math.min(1, f.alpha + dt * 4);
           f.down = 0;
-          if (!f.side && mode === 'march' && !this.still && part > 0.04 && part < 0.96) {
+          const on = !this.still && !(this.hold > 0) && part > 0.04 && part < 0.96;
+          if (!f.side && mode === 'march' && (on || hZ - Z > 0.15)) {
             f.ph += dt * (4 + 6.5 * Math.min(1, m.moving)) * 0.82;
             m.act = 'walk';
             m.k = f.ph;
@@ -869,7 +873,7 @@
       }
       this.board(c);
       VW.floor(this, c);
-      const list = [...this.figs.values()].filter(f => f.ready && f.alpha > 0.01),
+      const list = [...this.figs.values()].filter(f => f.ready && f.alpha > 0.01 && !this.hidden(f)),
         top = f => this.drag?.id === f.id;
       // far things first: roadside, cairns, people, walls and fires share one order
       const all = [];

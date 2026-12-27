@@ -228,13 +228,14 @@
       this.bell(S);
     },
     bondChips(S) {
-      const B = LF.countBonds(Object.keys(S.board)),
+      const met = id => !LF.app.unmet(id),
+        B = LF.countBonds(Object.keys(S.board).filter(met)),
         key = JSON.stringify(Object.values(B).map(b => [b.n, b.level]));
       if (key === this.bondKey) return;
       const old = this.bondState;
       this.bondKey = key;
       this.bondState = B;
-      const own = LF.countBonds(G.owned(S));
+      const own = LF.countBonds(G.owned(S).filter(met));
       $('#bonds').innerHTML = Object.keys(B)
         .filter(k => B[k].n && own[k].n > 1)
         .sort((a, b) => B[b].level - B[a].level || B[b].n - B[a].n)

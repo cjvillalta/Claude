@@ -1175,6 +1175,33 @@ def dawn(i):
     )
 
 
+# ---------- the scenes ----------
+def woods(i):
+    '''a whole wood burns, a good way off: a low roar that swells and sinks, crackling, and three trunks that split'''
+    n = 4.4
+    t = T(n)
+    q = np.fft.irfft(np.fft.rfft(R.normal(0, 1, len(t))) * (np.fft.rfftfreq(len(t), 1 / SR) < 2.5), len(t))
+    loud = np.minimum(1, t / 0.7) * np.minimum(1, (n - t) / 1.9) ** 1.3
+    roar = low(high(white(n)[: len(t)], 60), 380) * (1 + 0.55 * q / np.abs(q).max()) * loud
+    split = lambda f: mix(
+        (thump(150, 58, 0.4, 0.03, 0.09), 0, 0.8),
+        (crack(0.2, f, 0.8, 0.03), 0, 0.7),
+        (grains(0.4, 70, 900, 4200, 0.002, lambda u: 1 - u), 0.02, 0.6),
+    )
+    return room(
+        mix(
+            (top(roar), 0, 1),
+            (grains(n - 0.6, 24, 800, 4600, 0.0028, lambda u: min(1, u / 0.12) * (1 - u) ** 0.8, 1.2), 0.2, 0.75),
+            (split(1500), 0.75, 0.55),
+            (split(1150), 1.9, 0.8),
+            (split(1700), 2.75, 0.4),
+        ),
+        0.9,
+        0.26,
+        2600,
+    )
+
+
 # ---------- how many of each, how loud (dB, the loudest is 0), and whether its height may vary a little ----------
 ALL = [
     ('hit', hit, 5, -8, 1),
@@ -1225,6 +1252,7 @@ ALL = [
     ('valgard', carve, 2, -8, 0),
     ('eldrid', blaze, 1, -7, 1),
     ('groa', dawn, 2, -8, 0),
+    ('woods', woods, 1, -7, 1),
 ]
 
 

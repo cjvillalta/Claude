@@ -885,14 +885,17 @@
           n = clamp(Math.ceil(this.at), 1, 50),
           q = this.R.cairns[n - 1],
           aim = this.by ? this.middle(p.y - 160) : q[0] + q[2] * 60, // going past many of them, it doesn't swing from fire to fire
+          lid = Math.min(this.h, ...this.over.map(q => q.y)),
+          // going home, what's ahead lies below the boat. Otherwise it only has to keep clear of what is written over the map
           down =
-            this.phase === 'home'
-              ? (smooth(clamp(this.t / 1.8, 0, 1)) * (this.ay - this.top - (this.low - this.top) * 0.3)) / this.z
-              : 0; // going home, what's ahead lies below the boat
+            (this.phase === 'home'
+              ? smooth(clamp(this.t / 1.8, 0, 1)) * (this.ay - this.top - (this.low - this.top) * 0.3)
+              : Math.max(0, this.ay + 36 - lid)) / this.z;
         this.y += (Math.min(p.y + down, this.phase === 'home' ? END - (this.h - this.ay) / this.z : 1e9) - this.y) * m;
         this.x += (this.beside(this.pull(p.x * 0.5 + aim * 0.5, this.y), p.x) - this.x) * m * (this.by ? 0.4 : 0.7);
       }
-      this.z += (zoom - this.z) * Math.min(1, dt * 3.4);
+      zoom = Math.max(zoom, this.w / MAP); // never so far away that the fight shows beside the map
+      this.z = Math.max(this.z + (zoom - this.z) * Math.min(1, dt * 3.4), this.w / MAP);
       const half = this.w / 2 / this.z;
       this.x = half * 2 >= MAP ? MAP / 2 : clamp(this.x, half, MAP - half);
       const run = calm
@@ -1731,7 +1734,7 @@
       return !this.base && this.at >= 31 ? S((this.now / 11) * Math.PI) : S(this.now * 2.1);
     },
     shields(c, rail, left) {
-      const own = LF.heroOrder.filter(id => LF.app.S.heroes[id]);
+      const own = LF.heroOrder.filter(id => LF.app.S.heroes[id] && !LF.app.unmet(id));
       own.slice(0, 8).forEach((id, n) => {
         const i = [2, 3, 4, 5, 6, 7, 0, 1][n],
           r = rail[left ? i ^ 1 : i];
