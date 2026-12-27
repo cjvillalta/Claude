@@ -19,10 +19,10 @@ A Norse idle RPG. The band fights its way up the last open river while the playe
 | `phone` | What turns the game into an Android and an iPhone app. The two projects are made fresh for every build and are never edited by hand |
 
 ## Before a build
-This needs Node 24 or newer, because Capacitor does. Run `npm ci` once first.
 - `npm run check` lists what is missing and what still uses a stand-in.
 - `npm run pace` plays an hour without a screen and prints when each boss falls.
 - `npm run www` puts the phone version in `www/`. It stops if a test shortcut, a link to the internet or more than 60 MB got in.
+- `npm run format` lays the code out the same way everywhere. Run it before you hand in a change.
 
 ## Phone builds
 GitHub makes them (`.github/workflows`). `phone/maker.json` holds what has to be known first:
@@ -43,4 +43,5 @@ Keys never go into the code. They live under Settings, Secrets and variables, Ac
 | --- | --- | --- |
 | [Capacitor](https://capacitorjs.com) and its App, Haptics and Preferences plugins | Puts the game in an app, handles the back button, the buzz and a second copy of the save | MIT |
 | Play Age Signals (Android), Declared Age Range (iPhone) | The stores' own age check, used once a start and only where a law asks for it | Google's and Apple's terms |
+| [Prettier](https://prettier.io) | Lays the code out. Only for whoever works on the game, never in it | MIT |
 | [Grenze](https://github.com/Omnibus-Type/Grenze) | The letters, about 80 KB | SIL Open Font License 1.1, in `assets/fonts/OFL.txt` |

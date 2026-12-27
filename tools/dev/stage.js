@@ -1,5 +1,0 @@
-const N = Number(process.env.STAGE || 10); await wait(900);
-await p.evaluate(n => { LF.tale.due = () => []; LF.tale.end(); LF.ui.notes.length = 0; const A = LF.app, G = LF.game; A.placing = false; A.S.auto = true; while (Math.max(A.S.best, 0) < n - 1) { A.jump(); const s = A.S.stage; G.bossFirst(A.S, s); A.S.best = A.S.runBest = s; A.S.stage = s + 1; if (s + 1 > n) break; } A.S.stage = n; A.S.best = A.S.runBest = Math.min(A.S.best, Math.max(n - 1, 1)); G.autoBoard(A.S); A.enter(true); LF.ui.build(); document.querySelector('#note').style.display = document.querySelector('#title').style.display = 'none'; }, N);
-await p.evaluate(() => { LF.tale.due = () => []; }); await wait(600); await shot('1'); for (let i = 2; i < 6; i++) { await wait(Number(process.env.GAP || 800)); await shot(String(i)); }
-await p.evaluate(() => LF.app.arrange(true)); await wait(900); await shot('6');
-console.log(JSON.stringify(await p.evaluate(() => [...LF.scene.figs.values()].map(f => [f.id, !!f.film, f.film && f.film.a, Math.round(f.x), Math.round(f.y)]))));

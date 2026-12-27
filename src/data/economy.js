@@ -1,39 +1,114 @@
 /* Prices, odds and pay. Source: the economy thread's full-game.json. The long table of cairns is in cairns.js. LF.build.pace picks between the quick numbers and the real ones. */
-const PACE = LF.build.pace === 'full' ? {
-  rekindleFrom: 100, rekindle: n => Math.floor(250 * 1.05 ** (n - 100)), iron: 1, marks: 1,
-  raid: { hours: 72 }, settle: { hours: 6, people: 12 }, tide: 6,
-} : {
-  rekindleFrom: 50, rekindle: n => Math.floor(1200 * (n / 100) ** 4), iron: 12, marks: 12, silver: 1.3,
-  raid: { minutes: 5, embers: 40, iron: 600, marks: 40 }, settle: { minutes: .5, embers: 10, iron: 60, marks: 5, people: 12 }, tide: .1,
-};
+const PACE =
+  LF.build.pace === 'full'
+    ? {
+        rekindleFrom: 100,
+        rekindle: n => Math.floor(250 * 1.05 ** (n - 100)),
+        iron: 1,
+        marks: 1,
+        raid: { hours: 72 },
+        settle: { hours: 6, people: 12 },
+        tide: 6,
+      }
+    : {
+        rekindleFrom: 50,
+        rekindle: n => Math.floor(1200 * (n / 100) ** 4),
+        iron: 12,
+        marks: 12,
+        silver: 1.3,
+        raid: { minutes: 5, embers: 40, iron: 600, marks: 40 },
+        settle: { minutes: 0.5, embers: 10, iron: 60, marks: 5, people: 12 },
+        tide: 0.1,
+      };
 LF.economy = {
   level: { growth: 1.05, every: 10, jump: 1.3, cost: 8, costGrowth: 1.08, bendAt: 12, bend: 2.6 },
-  timing: { march: 2.4, pause: .9, limit: 30, clear: 10 },
-  fire: { cost: 5, costGrowth: 1.3, power: 1.12, silver: 1.10, cap: 50, capStep: 10, hours: 12, hoursStep: .25, hoursMax: 18 },
-  boss: { embers: 5, iron: 160, feathers: 1 }, hallBoss: { embers: 15, iron: 600, feathers: 3 },          // the first time each falls; iron grows 1% a cairn
-  rekindle: { from: PACE.rekindleFrom, embers: PACE.rekindle, startAt: .5, hours: 2, silver: 3 },         // begins at half your best; silver counts three times up to the old best
-  orders: { from: 20, guard: { silver: 1, iron: .5, marks: .5 }, forage: { silver: .5, iron: 1.5, marks: .5 }, scout: { silver: .5, iron: .5, marks: 1.5 } },
-  gear: { from: 10, each: 1.05, costGrowth: 1.2, kinds: { weapon: { boss: 10, cost: 25 }, armour: { boss: 20, cost: 25 }, keepsake: { boss: 30, cost: 10 } }, namedFrom: 40, named: 1.1 },
-  stars: { at: [1, 3, 9, 27], power: 1.5, oath: .5, gift: 2 },                                            // copies needed for each star; a relit hall gives the story heroes two
-  marks: { price: { sworn: 10, storied: 30, godbound: 75 }, spare: { sworn: 5, storied: 15, godbound: 37 }, hour: .55 },
-  draws: { from: 30, first: 'valgard', odds: { sworn: .66, storied: .30, godbound: .04 }, sure: 40 },     // feathers are only ever earned: nothing that is sold may lead here
+  timing: { march: 2.4, pause: 0.9, limit: 30, clear: 10 },
+  fire: {
+    cost: 5,
+    costGrowth: 1.3,
+    power: 1.12,
+    silver: 1.1,
+    cap: 50,
+    capStep: 10,
+    hours: 12,
+    hoursStep: 0.25,
+    hoursMax: 18,
+  },
+  boss: { embers: 5, iron: 160, feathers: 1 },
+  hallBoss: { embers: 15, iron: 600, feathers: 3 }, // the first time each falls; iron grows 1% a cairn
+  rekindle: { from: PACE.rekindleFrom, embers: PACE.rekindle, startAt: 0.5, hours: 2, silver: 3 }, // begins at half your best; silver counts three times up to the old best
+  orders: {
+    from: 20,
+    guard: { silver: 1, iron: 0.5, marks: 0.5 },
+    forage: { silver: 0.5, iron: 1.5, marks: 0.5 },
+    scout: { silver: 0.5, iron: 0.5, marks: 1.5 },
+  },
+  gear: {
+    from: 10,
+    each: 1.05,
+    costGrowth: 1.2,
+    kinds: { weapon: { boss: 10, cost: 25 }, armour: { boss: 20, cost: 25 }, keepsake: { boss: 30, cost: 10 } },
+    namedFrom: 40,
+    named: 1.1,
+  },
+  stars: { at: [1, 3, 9, 27], power: 1.5, oath: 0.5, gift: 2 }, // copies needed for each star; a relit hall gives the story heroes two
+  marks: {
+    price: { sworn: 10, storied: 30, godbound: 75 },
+    spare: { sworn: 5, storied: 15, godbound: 37 },
+    hour: 0.55,
+  },
+  draws: { from: 30, first: 'valgard', odds: { sworn: 0.66, storied: 0.3, godbound: 0.04 }, sure: 40 }, // feathers are only ever earned: nothing that is sold may lead here
   daily: { feathers: 1, iron: 60, every: 7, more: { feathers: 4, marks: 25, iron: 400 } },
   wolfsHour: { times: 5, ms: 3600e3 },
-  people: { each: .02, jobs: ['nets', 'smithy', 'birds'] },
+  people: { each: 0.02, jobs: ['nets', 'smithy', 'birds'] },
   choice: { raid: PACE.raid, settle: PACE.settle },
   flow: { iron: PACE.iron, marks: PACE.marks },
   /* what opens at home after halls two, three and four. Hours mean hours of the pay for time away */
-  harbour: { tide: PACE.tide, seats: 3, boats: { settle: [0, 1, 2], raid: [3] }, brings: { shieldwall: { iron: 2 }, hunters: { iron: 1, marks: 2 }, keepers: { marks: 4 } }, feathers: 1 },
-  cub: { sizes: [{ meals: 1, hours: 1 }, { meals: 4, hours: 2 }, { meals: 8, hours: 4 }, { meals: 12, hours: 6 }], marks: 3, iron: 1, rightBoot: 30 },
-  forge: { first: 3, again: 1, sea: .2, snow: .12, soup: .2 },
-  giant: { seconds: 90, week: { feathers: 2, marks: 20 }, step: .25, marks: 5, most: 5, starts: .3, swells: 1.03 },
+  harbour: {
+    tide: PACE.tide,
+    seats: 3,
+    boats: { settle: [0, 1, 2], raid: [3] },
+    brings: { shieldwall: { iron: 2 }, hunters: { iron: 1, marks: 2 }, keepers: { marks: 4 } },
+    feathers: 1,
+  },
+  cub: {
+    sizes: [
+      { meals: 1, hours: 1 },
+      { meals: 4, hours: 2 },
+      { meals: 8, hours: 4 },
+      { meals: 12, hours: 6 },
+    ],
+    marks: 3,
+    iron: 1,
+    rightBoot: 30,
+  },
+  forge: { first: 3, again: 1, sea: 0.2, snow: 0.12, soup: 0.2 },
+  giant: { seconds: 90, week: { feathers: 2, marks: 20 }, step: 0.25, marks: 5, most: 5, starts: 0.3, swells: 1.03 },
   /* real money, and never a feather for it. The product names have to match the ones in the two stores */
-  shop: { from: 30, verses: 3, price: { sworn: 2.99, storied: 7.99, godbound: 14.99 }, bundle: { id: 'bundle_starter', usd: 4.99, heroes: ['hakon', 'skeggi', 'eldrid', 'groa'] }, ring: { id: 'ring_monthly', usd: 4.99, hours: 2, wolfsHours: 1, marks: 8 } },
-  doubleFrom: 11, retryAfter: 4, places: 5,
+  shop: {
+    from: 30,
+    verses: 3,
+    price: { sworn: 2.99, storied: 7.99, godbound: 14.99 },
+    bundle: { id: 'bundle_starter', usd: 4.99, heroes: ['hakon', 'skeggi', 'eldrid', 'groa'] },
+    ring: { id: 'ring_monthly', usd: 4.99, hours: 2, wolfsHours: 1, marks: 8 },
+  },
+  doubleFrom: 11,
+  retryAfter: 4,
+  places: 5,
 };
 /* one cairn's numbers. Past the end of the table the last fifty cairns repeat, grown by as much as those fifty grew. */
 LF.stageRow = n => {
-  const at = (T, col) => { const M = T.length, turns = Math.max(0, Math.ceil((n - M) / 50)); return T[n - turns * 50 - 1][col] * (T[M - 1][col] / T[M - 51][col]) ** turns; };
-  const R = LF.cairns.rows, F = LF.build.pace === 'fast' && LF.cairns.fast;
-  return { hp: at(R, 1), dps: at(R, 2), silver: F ? at(F, 0) * PACE.silver : at(R, 3), hour: F ? at(F, 1) * PACE.silver : at(R, 4) };
+  const at = (T, col) => {
+    const M = T.length,
+      turns = Math.max(0, Math.ceil((n - M) / 50));
+    return T[n - turns * 50 - 1][col] * (T[M - 1][col] / T[M - 51][col]) ** turns;
+  };
+  const R = LF.cairns.rows,
+    F = LF.build.pace === 'fast' && LF.cairns.fast;
+  return {
+    hp: at(R, 1),
+    dps: at(R, 2),
+    silver: F ? at(F, 0) * PACE.silver : at(R, 3),
+    hour: F ? at(F, 1) * PACE.silver : at(R, 4),
+  };
 };

@@ -1,0 +1,25 @@
+# written by tools, never by hand
+src/data/cairns.js
+src/data/film.js
+src/data/home.js
+src/data/lines.js
+src/data/noises.js
+src/data/people.js
+src/data/places.js
+src/data/route.js
+src/data/scenes.js
+src/data/stops.js
+src/data/story.js
+src/data/tunes.js
+tools/marks
+
+# laid out by hand
+index.html
+*.md
+
+# made fresh by a build
+www
+android
+ios
+node_modules
+package-lock.json

@@ -1,8 +1,11 @@
 """Turns the economy files into src/data/cairns.js. Run it whenever the economy thread sends new numbers:
-   python3 tools/take-numbers.py <folder that holds full-game.json>
-   Everything that isn't a table (costs, odds, prices) is written by hand in src/data/economy.js, so it can be read."""
+python3 tools/take-numbers.py <folder that holds full-game.json>
+Everything that isn't a table (costs, odds, prices) is written by hand in src/data/economy.js, so it can be read."""
+
 import json, os, sys
-src = sys.argv[1]; here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+
+src = sys.argv[1]
+here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 full = json.load(open(os.path.join(src, 'full-game.json')))
 n = lambda v: ('%.4g' % v) if v < 1e15 else ('%.4g' % v).replace('e+', 'e')
 rows = [','.join(n(v) for v in r) for r in full['cairns']['rows']]
@@ -15,4 +18,6 @@ LF.cairns = {{
   fast: [[{'],['.join(fast)}]],
 }};
 '''
-p = os.path.join(here, 'src/data/cairns.js'); open(p, 'w').write(out); print(len(rows), 'cairns,', len(fast), 'fast,', len(out) // 1024, 'KB')
+p = os.path.join(here, 'src/data/cairns.js')
+open(p, 'w').write(out)
+print(len(rows), 'cairns,', len(fast), 'fast,', len(out) // 1024, 'KB')
