@@ -181,7 +181,7 @@
       this.mapless = 0;
       const C = LF.cairn(S.stage),
         was = Sc.place;
-      LF.sail.warm(S.stage);
+      LF.sail.warm(S.stage, G.landing(S, S.stage + 1));
       this.battle = G.battle(S);
       this.tau = 0;
       this.acc = 0;
@@ -368,12 +368,33 @@
       LF.sail.trip(from, S.stage, {
         first: this.fresh,
         stay: S.stage > S.best,
+        pass: () => this.pass(),
+        until: G.landing(S),
         done: () => {
           this.enter(false, false, true);
           if (from === 1) this.once('crossed', () => U.kraka(T.firstCrossing));
           if (from === 10) this.once('ship', () => U.kraka(T.shipWon));
         },
       });
+    },
+    /* on ground they know the ship passes the next fire, if they'd win there and nobody has anything new to say. The fight is worked out all the same, and what it brings goes into the band at once.
+       Returns what is to happen as they go by, or nothing when they have to get out */
+    pass() {
+      const S = this.S,
+        news = when => LF.tale.due(S, S.stage, when).length;
+      if (!G.passes(S) || news('before') || news('after')) return null;
+      const rep = G.battle(S).finish();
+      return rep.win
+        ? () => {
+            const out = G.settleFight(S, rep);
+            G.raiseAll(S);
+            this.once('passing', () => U.kraka(T.passing));
+            LF.services.track('stage_pass', { stage: out.n });
+            this.ahead();
+            this.changed();
+            return `+${U.short(out.silver)}`;
+          }
+        : null;
     },
     finish() {
       if (this.atGate) {

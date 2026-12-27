@@ -151,6 +151,42 @@ await take();
 await answer('settle');
 check('won in the night, answered in the morning: the band goes on', await goesOn(), await see(() => LF.app.phase));
 
+/* ---------- past the fires they know ---------- */
+const ride = async () => {
+    await begin(61);
+    await see(() => {
+      Object.assign(LF.app.S, { runs: 1, stage: 13, runBest: 12 });
+      LF.app.enter(true);
+    });
+    await win();
+    return on(15);
+  },
+  on = async stage => {
+    for (let i = 0; i < 100; i++) {
+      if (await see(stage => LF.app.S.stage >= stage && !!LF.sail.by, stage)) return true;
+      await wait(60);
+    }
+    return false;
+  };
+check('on ground they know the ship goes past the fires', await ride(), await see(() => LF.sail.phase));
+await dark(1 / 120);
+check('dark for half a minute on the way: it goes on', await on(17), await see(() => [LF.app.S.stage, LF.sail.phase]));
+check('they get out at the boss', (await goesOn()) && (await see(() => LF.app.S.stage === 20)));
+await ride();
+await again(60e3);
+check(
+  'closed on the way: what they passed is behind them',
+  await see(() => LF.app.S.stage >= 15 && LF.app.S.runBest === LF.app.S.stage - 1),
+  await see(() => [LF.app.S.stage, LF.app.S.runBest]),
+);
+await ride();
+await dark(2);
+await take();
+check(
+  'two hours on the way: the band goes on behind the boss',
+  (await goesOn()) && (await see(() => LF.app.S.stage > 20)),
+);
+
 /* ---------- the boat waits for the word ---------- */
 await begin(13);
 await win();

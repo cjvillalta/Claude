@@ -28,7 +28,7 @@ const PACE =
       };
 LF.economy = {
   level: { growth: 1.05, every: 10, jump: 1.3, cost: 8, costGrowth: 1.08, bendAt: 12, bend: 2.6 },
-  timing: { march: 2.4, pause: 0.9, limit: 30, clear: 10, trip: 4.1, bossTrip: 7.1 }, // seconds. trip: from one win, over the map, to the next march
+  timing: { march: 2.4, pause: 0.9, limit: 30, clear: 10, trip: 4.1, bossTrip: 7.1, pass: 0.8 }, // seconds. trip: from one win, over the map, to the next march. pass: from fire to fire on ground they know
   // bosses, from Fenrir on: how much harder their side hits every second (hall: the last boss of a hall). From cairn 101 half of every blow
   // reaches whoever stands right beside the hero it hits, from 151 all of it
   anger: { from: 50, each: 1.1, hall: 1.08, half: 101, full: 151 },
@@ -50,6 +50,7 @@ LF.economy = {
     from: PACE.rekindleFrom,
     embers: PACE.rekindle,
     startAt: 0.5,
+    last: 3, // the last stops they got to are fought again. What lies before those is ground they know
     hours: 2,
     silver: 3,
     // Kraka looks so many seconds ahead, and advises it if that gets them so many stops further, and whoever beat them wouldn't fall in so many seconds anyway

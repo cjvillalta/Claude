@@ -39,11 +39,11 @@
       back.hidden = !sum.back;
       far.hidden = false;
       if (w.last) {
-        back.innerHTML = `<span>${w.who} ${w.fall} after</span><b>${w.back} of fighting</b>`;
+        back.innerHTML = `<span>${w.who} ${w.fall} after</span><b>${w.back}</b>`;
         far.innerHTML = `<span>Like this it takes</span><b>${w.like}</b>`;
         return;
       }
-      back.innerHTML = `<span>Back here after</span><b>${w.back} of fighting</b>`;
+      back.innerHTML = `<span>Back here after</span><b>${w.back}</b>`;
       far.innerHTML = `<span>After ${w.ahead}</span><b>${sum.further ? `${w.further} ${sum.further > 0 ? 'further' : 'behind'}` : 'no further than like this'}</b>`;
     },
     /* one of them gets stronger. Whoever is below the fifth comes along for nothing, and jumps too */

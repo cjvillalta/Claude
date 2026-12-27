@@ -47,9 +47,10 @@ while (clock < mins * 60) {
   const n = S.stage,
     fast = G.speed(S),
     rep = G.battle(S).finish(),
+    by = rep.win && G.passes(S),
     out = G.settleFight(S, rep),
     k = out.boss ? 'boss' : 'normal';
-  clock += G.lasts(rep, n, S.stage > n, fast);
+  clock += by ? E.timing.pass / Math.min(2, fast) : G.lasts(rep, n, S.stage > n, fast);
   (lens[k] ??= []).push(rep.seconds);
   if (!rep.win) {
     lost++;

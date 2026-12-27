@@ -10,7 +10,7 @@
     R = LF.road,
     V = R.V,
     { xAt, yAt, kAt } = R,
-    { clamp, lerp, ease } = LF.sums;
+    { clamp, lerp, ease, pale } = LF.sums;
   const W = R.W,
     AHEAD = R.AHEAD,
     INK = '#24122c',
@@ -1982,6 +1982,7 @@
           c.font = `700 ${q.own ? 14 : 13}px Grenze, Georgia, serif`;
           const w = c.measureText(q.text).width + 18,
             x = clamp(f.x - w / 2, 5, W - w - 5),
+            light = pale(q.col),
             pop = 1 + (1 - Math.min(1, q.t * 7)) * 0.3;
           c.translate(x + w / 2, y);
           c.scale(pop, pop);
@@ -1989,12 +1990,14 @@
           c.beginPath();
           c.roundRect(-w / 2, -11, w, 22, 11);
           c.fill();
-          c.fillStyle = 'rgba(30,12,30,.34)';
-          c.fill();
+          if (!light) {
+            c.fillStyle = 'rgba(30,12,30,.34)';
+            c.fill();
+          }
           c.strokeStyle = 'rgba(245,204,124,.9)';
           c.lineWidth = 1.2;
           c.stroke();
-          c.fillStyle = '#fff8e8';
+          c.fillStyle = light ? '#2a1430' : '#fff8e8';
           c.textAlign = 'center';
           c.fillText(q.text, 0, 4.4);
         }

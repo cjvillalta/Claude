@@ -108,6 +108,11 @@
     way: '',
     drop: 0, // way: 'home' and 'ashes' are the two trips that don't lead to the next stop
     stay: false,
+    pass: null,
+    by: null,
+    still: [true, true],
+    caught: 0,
+    sums: [], // pass asks about the fire ahead, by is what happens as the ship goes past it, still: whether it lies still before and after this leg. sums: the silver that rises from each fire
     over: [], // what lies over the map at the bottom
     held: null, // stay: the boat waits for the player's word. held: where it waits while they look along the river
     init() {
@@ -153,9 +158,9 @@
     get won() {
       return clamp(LF.app.S.best - this.base, 0, 50);
     },
-    /* the stop the boat is at or on its way to */
+    /* the stop the boat is at or on its way to. Past the fires they know, that's the one where they get out */
     get next() {
-      return Math.ceil(this.looking ? this.at : this.to);
+      return this.looking ? Math.ceil(this.at) : clamp((this.until || 0) - this.base, this.to, 50);
     },
 
     /* ---------- the river as a line ---------- */
@@ -235,8 +240,8 @@
         ...(!base && n <= 10 ? ['rowboat'] : []),
       ];
     },
-    /* the maps of halls that are neither this one nor the next are let go */
-    warm(stage) {
+    /* the same for wherever they get out next. The maps of halls that are neither this one nor the next are let go */
+    warm(stage, to = stage) {
       const { hall, n } = this.where(stage),
         near = [hall, ...(n > 45 ? [this.where(stage + 50).hall] : []), ...(this.open ? [this.hall] : [])];
       for (const h in LF.routes)
@@ -248,7 +253,7 @@
       const y = LF.routes[hall].stops[n - 1][1];
       for (const m of LF.routes[hall].marks) if (m.y > y - 1300 && m.y - m.h < y + 900) load('landmark-' + m.id);
       if (this.homeward(stage)) for (const t of this.long) load(t);
-      return Promise.all(this.needs(stage).map(load));
+      return Promise.all([...this.needs(stage), ...this.needs(to)].map(load));
     },
     ready(stage) {
       return this.needs(stage).every(k => got[k]);
@@ -273,7 +278,8 @@
     },
 
     /* ---------- sailing on after a win ---------- */
-    /* from and to: two stages, one after the other. o.stay: the boat waits for the player's word. done is called as the picture gives way to the next fight */
+    /* from and to: two stages, one after the other. o.stay: the boat waits for the player's word. done is called as the picture gives way to the next fight.
+       o.pass: on ground they know the ship goes past one fire after another. Asked at every one of them, it answers with what happens there, or with nothing when they get out. o.until: the stage where they get out if nothing stops them before */
     trip(stage, next, o = {}) {
       const from = this.go(stage),
         to = from < 50 ? this.where(next).n : from,
@@ -299,8 +305,10 @@
         sayIn: 0.15,
         head: null,
         boatNow: stage === 10 && o.first && !LF.app.S.runs ? 'rowboat' : this.boat(),
-        chains: !LF.scene.calm && from < 50 && !!CHAINS[this.hall]?.includes(to) ? 1.5 : 0,
+        chains: 0,
         stay: !!o.stay,
+        pass: o.pass,
+        until: o.until,
         held: null,
       });
       const p = this.spot(from),
@@ -316,12 +324,48 @@
     cast() {
       const long = this.from ? (this.boss ? 3.4 : 1.9) : 3,
         words = this.say.reduce((n, q) => n + this.sayFor(q), 0);
-      this.length = (words ? clamp(words + 0.3, long, this.boss ? 6 : 4) : long) + this.chains;
+      this.leg(true);
+      if (!this.by) this.length = (words ? clamp(words + 0.3, long, this.boss ? 6 : 4) : long) + this.chains;
       if (this.stay) LF.audio.play('sail');
       this.stay = false;
       this.phase = 'sail';
       this.t = 0;
       if (LF.scene.calm) this.at = this.to;
+    },
+    /* the way to the next stop, and whether the ship stops there. Where it is let down on chains it lies still for that */
+    leg(still) {
+      const drops = n => !LF.scene.calm && !!CHAINS[this.hall]?.includes(n),
+        P = LF.economy.timing.pass;
+      this.by = this.pass?.();
+      if (!this.by) this.until = 0;
+      this.chains = drops(this.to) ? 1.5 : 0;
+      this.drop = 0;
+      const [a, b] = (this.still = [still || !!this.chains, !this.by || !!this.chains || drops(this.to + 1)]);
+      this.length = (a && b ? 1.9 : a || b ? P * 2 : P) + this.chains;
+    },
+    /* past a fire they know. It catches as they go by, and pays what a fight there pays */
+    goBy() {
+      const q = this.R.cairns[this.to - 1],
+        over = this.t - this.length;
+      this.sums.push({ x: q[0], y: q[1] - 92, t: 0, text: this.by() });
+      this.lit = this.fresh = this.from = this.to++;
+      this.caught = this.now;
+      this.boss = false;
+      if (this.from === 4) this.tell(''); // the name of the hall, if they've just come in
+      this.burst(q);
+      LF.audio.play('feed', clamp((q[0] - this.x) / 540, -0.7, 0.7), 0.5);
+      this.leg(this.still[1]);
+      this.t = Math.max(0, over);
+    },
+    /* the same without the way in between: all the fires they'd pass, at once */
+    dash() {
+      if (this.phase !== 'sail') this.by = this.pass?.();
+      for (; this.by; this.by = this.pass()) {
+        this.by();
+        this.from = this.to++;
+      }
+      this.boss &&= this.from % 10 === 0;
+      this.pass = null;
     },
     /* the button that gives the boat its word, and says where to */
     offer() {
@@ -494,6 +538,8 @@
     show(how) {
       this.open = !!how;
       this.looking = how === 'look';
+      this.pass = this.by = null;
+      this.sums = [];
       if (how !== 'whole') this.all = null;
       const el = $('#sail');
       el.hidden = !how;
@@ -552,6 +598,7 @@
       if (this.then) this.turn();
       this.past = null;
       this.drop = 0;
+      this.dash();
       this.lit = this.way === 'ashes' ? this.to - 1 : this.from;
       this.say = [];
       this.tell('');
@@ -690,6 +737,7 @@
           this.phase = 'fire';
           this.t = 0;
           this.lit = this.fresh = this.from;
+          this.caught = this.now;
           this.burst(this.R.cairns[this.from - 1]);
           LF.audio.play('feed');
           if (this.boatNow !== this.boat()) {
@@ -770,14 +818,18 @@
                 : 0.5 + smooth(clamp((t - half - this.chains) / half, 0, 1)) / 2,
           );
           if (d > 0 && d < 1) zoom *= 1 + 0.16 * S(d * Math.PI);
-        } else this.at = lerp(this.from, this.to, smooth(k));
-        if (k >= 1) {
+        } else {
+          const [a, b] = this.still;
+          this.at = lerp(this.from, this.to, a && b ? smooth(k) : a ? k * k : b ? 1 - (1 - k) ** 2 : k);
+        }
+        if (k >= 1 && this.by) this.goBy();
+        else if (k >= 1) {
           this.phase = 'land';
           this.t = 0;
           this.at = this.to;
           LF.audio.play('place');
         }
-        if (this.boss) zoom *= 0.86;
+        if (this.boss || this.by) zoom *= 0.86;
       } else if (this.phase === 'land') {
         if (this.t > T.land) {
           this.phase = 'out';
@@ -832,12 +884,13 @@
         const m = Math.min(1, dt * 6),
           n = clamp(Math.ceil(this.at), 1, 50),
           q = this.R.cairns[n - 1],
+          aim = this.by ? this.middle(p.y - 160) : q[0] + q[2] * 60, // going past many of them, it doesn't swing from fire to fire
           down =
             this.phase === 'home'
               ? (smooth(clamp(this.t / 1.8, 0, 1)) * (this.ay - this.top - (this.low - this.top) * 0.3)) / this.z
               : 0; // going home, what's ahead lies below the boat
         this.y += (Math.min(p.y + down, this.phase === 'home' ? END - (this.h - this.ay) / this.z : 1e9) - this.y) * m;
-        this.x += (this.beside(this.pull(p.x * 0.5 + (q[0] + q[2] * 60) * 0.5, this.y), p.x) - this.x) * m * 0.7;
+        this.x += (this.beside(this.pull(p.x * 0.5 + aim * 0.5, this.y), p.x) - this.x) * m * (this.by ? 0.4 : 0.7);
       }
       this.z += (zoom - this.z) * Math.min(1, dt * 3.4);
       const half = this.w / 2 / this.z;
@@ -847,7 +900,7 @@
         : this.phase === 'home'
           ? S(clamp(this.t / RIDE, 0, 1) * Math.PI) ** 0.4
           : this.phase === 'sail' && !(this.drop > 0 && this.drop < 1)
-            ? S(clamp(this.t / this.length, 0, 1) * Math.PI) ** 0.6
+            ? this.under(clamp(this.t / this.length, 0, 1)) ** 0.6
             : 0;
       this.wake += (run - this.wake) * Math.min(1, dt * 5);
       for (const b of this.bits) {
@@ -857,6 +910,13 @@
         if (!b.smoke) b.vy += 90 * dt;
       }
       this.bits = this.bits.filter(b => b.t < b.life);
+      for (const s of this.sums) s.t += dt;
+      this.sums = this.sums.filter(s => s.t < 1.3);
+    },
+    /* how fast the ship goes, k of the way to the next stop: 0 lying still, 1 as fast as it gets */
+    under(k) {
+      const [a, b] = this.still;
+      return a && b ? S(k * Math.PI) : a ? k : b ? 1 - k : 1;
     },
     /* the old wolf walks along the bank for the rest of the first river */
     wolfOn: S => S.best >= 20 && S.stage <= 50,
@@ -1123,6 +1183,7 @@
       list.sort((a, b) => a[0] - b[0]);
       for (const l of list) l[1]();
       this.fly(c);
+      this.paid(c);
       const named =
         this.all || this.way === 'ashes' ? 0 : this.way === 'home' ? clamp(1 - (50 - this.at) * 3, 0, 1) : 1;
       if (named) {
@@ -1407,7 +1468,7 @@
       if (lit) this.shine(c, f[0], Math.min(f[1], y - w * 0.5), w * 1.35, 0.5 + 0.05 * S(this.now * 7 + n * 2));
       const h = this.mark(c, lit && LF.mapMarks[name + '-lit'] ? name + '-lit' : name, x, y + 5, w);
       if (lit && name !== 'lantern') {
-        const grow = n === this.fresh && this.phase === 'fire' ? ease(clamp(this.t * 2.6, 0, 1)) : 1;
+        const grow = n === this.fresh ? ease(clamp((this.now - this.caught) * 2.6, 0, 1)) : 1;
         LF.place.flame(c, f[0], f[1], w * (name === 'ladder' ? 0.62 : 0.86) * grow, this.now, n);
       }
       if (here && !lit) this.arrow(c, x, y - h);
@@ -1742,6 +1803,26 @@
         c.beginPath();
         c.arc(b.x, b.y, 6.5 * (1 - k * 0.6), 0, 7);
         c.fill();
+      }
+      c.globalAlpha = 1;
+    },
+    /* what each fire paid comes aboard: it stands over the fire for a moment, then it's off to wherever the ship is by now. The size stays the same however far away the map is */
+    paid(c) {
+      if (!this.sums.length) return;
+      const me = this.spot(this.at);
+      c.textAlign = 'center';
+      c.lineJoin = 'round';
+      c.font = `800 ${17 * this.px}px ${WORDS}`;
+      c.lineWidth = 4.5 * this.px;
+      c.strokeStyle = '#2a1430';
+      c.fillStyle = '#fff6e4';
+      for (const s of this.sums) {
+        const k = clamp((s.t - 0.5) / 0.8, 0, 1) ** 2,
+          x = lerp(s.x, me.x, k),
+          y = lerp(s.y, me.y - 60, k);
+        c.globalAlpha = clamp(s.t * 6, 0, 1) * clamp((1 - k) * 3, 0, 1);
+        c.strokeText(s.text, x, y);
+        c.fillText(s.text, x, y);
       }
       c.globalAlpha = 1;
     },

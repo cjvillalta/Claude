@@ -740,8 +740,9 @@
         rep = G.battle(T).finish();
         yield;
       }
+      const by = rep.win && G.passes(T);
       G.settleFight(T, rep);
-      const took = G.lasts(rep, n, T.stage > n, fast);
+      const took = by ? E.timing.pass / Math.min(2, fast) : G.lasts(rep, n, T.stage > n, fast);
       s += took;
       if (T.hour.at) T.hour.at -= took * 1000; // the Wolf's Hour runs out meanwhile
       if (!past && T.stage > S.wall) past = s;
@@ -766,8 +767,17 @@
       ? (rep.seconds + 0.6 * march) / fast + (LF.cairn(n).boss ? bossTrip : trip) / Math.min(2, fast)
       : (rep.seconds + march + pause) / fast;
   };
-  /* how fast everything goes: the player's own setting, and twice that on ground they know well from before the fire burned down */
-  G.speed = S => Math.min(3, (S.settings.speed || 1) * (S.runs > 0 && S.stage < S.best * 0.8 ? 2 : 1));
+  /* ground they know from before the fire burned down */
+  G.knows = S => S.runs > 0 && S.stage <= S.best - E.rekindle.last;
+  /* there the ship passes one fire after another, as long as they'd win. Only the bosses are fought again */
+  G.passes = S => G.knows(S) && !S.wall && !LF.cairn(S.stage).boss;
+  /* the stop where they get out, if they set out for n now */
+  G.landing = (S, n = S.stage) => {
+    while (G.passes({ ...S, stage: n })) n++;
+    return n;
+  };
+  /* how fast everything goes: the player's own setting, and twice that on ground they know */
+  G.speed = S => Math.min(3, (S.settings.speed || 1) * (G.knows(S) ? 2 : 1));
   /* beaten, and something in the ashes: then it's worth counting what starting over would bring */
   G.mayBurn = S => !!S.wall && S.tries > 0 && (G.ashes(S)?.up || 0) >= E.rekindle.least;
   /* both ways, one fight at a time: after how many seconds they are back, and how many stops further that gets them after a while (E.rekindle.ahead) than going on as they are.

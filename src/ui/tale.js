@@ -267,7 +267,9 @@
       const name = box.querySelector('b');
       name.textContent = all ? '' : who;
       name.hidden = all;
-      name.style.setProperty('--c', H[id]?.field[0] || (id === 'kraka' ? '#3f4f8c' : '#4b3457'));
+      const ground = H[id]?.field[0] || (id === 'kraka' ? '#3f4f8c' : '#4b3457');
+      name.style.setProperty('--c', ground);
+      name.classList.toggle('pale', LF.sums.pale(ground));
       const list = words.split(' '),
         fast = LF.scene.calm;
       p.className = fast ? 'all' : '';

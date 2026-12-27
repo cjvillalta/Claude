@@ -207,7 +207,7 @@
       const back = S.wall && S.stage !== S.wall && !A.placing && !A.atGate && !this.down;
       this.behind = !!back;
       $('#retry').hidden = !back;
-      $('#line').classList.toggle('tight', !!back);
+      $('#line').classList.toggle('tight', !!back || !!A.atGate); // a long button needs the room
       if (back) {
         $('#retry').textContent = `Try ${cairnIn(S.wall)} again`;
         this.watch(S);

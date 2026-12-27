@@ -47,16 +47,16 @@ LF.text = {
   /* the fire burns down, and they start over. {power} is worked out, so it's always right */
   ashes: {
     first: '<b>There’s a faster way.</b> {line} I’ve counted.',
-    now: 'Let the fire burn down, and raise them as they go. After <b>{back}</b> of fighting they’re back here, and after {ahead} they’re <b>{further} further</b> than like this.',
+    now: 'Let the fire burn down, and raise them as they go. After <b>{back}</b> they’re back here, and after {ahead} they’re <b>{further} further</b> than like this.',
     /* stuck at the last stop of a hall */
-    last: 'Let the fire burn down, and raise them as they go. {who} {fall} after <b>{back}</b> of fighting. Like this it takes <b>{like}</b>.',
+    last: 'Let the fire burn down, and raise them as they go. {who} {fall} after <b>{back}</b>. Like this it takes <b>{like}</b>.',
     more: 'more than {time}',
     stop: 'one stop',
     stops: '{n} stops',
     show: 'Show me the fire',
     box: 'Let the fire burn down and start the road again, stronger.',
     keep: 'Levels and silver go. Heroes, verses, gear, the longfire and your people stay.',
-    from: 'They set out again from {place}, and silver counts three times until they’re back where they are now.',
+    from: 'They set out again from {place}, sail past everything but the bosses, and silver counts three times until they’re back where they are now.',
     soon: 'Every {marker} further leaves more in the ashes. When they’re stuck, Kraka counts whether it’s worth it.',
     none: 'From {stop} in {hall} you can let the fire burn down and start the road again, stronger.',
     down: 'The fire has burned down',
@@ -128,6 +128,7 @@ LF.text = {
     more: '{heroes} belong in this one, and they’re at sea. The harbour can call them back.',
   },
   raiseFirst: '<b>Silver makes them stronger</b><br>Tap <b>All</b> to raise everybody, or tap one face.',
+  passing: 'You’ve lit these before. They catch faster the second time.',
   along: '<b>Five of them cost silver</b><br>Everybody else keeps up for nothing, on the bench too.',
   /* under Raid and Settle: what every relit hall brings, the first, the second and so on */
   relit: [

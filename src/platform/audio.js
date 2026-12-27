@@ -130,8 +130,8 @@
       fetchPack().catch(() => {});
       rest();
     },
-    /* n: which sound. side: where on the screen it comes from, -1 left to 1 right */
-    play(n, side = 0) {
+    /* n: which sound. side: where on the screen it comes from, -1 left to 1 right. soft: less than 1 makes it quieter */
+    play(n, side = 0, soft = 1) {
       const q = LF.noises[n];
       if (!pack || !on || !q || A.state !== 'running') return;
       const t = A.currentTime;
@@ -141,7 +141,7 @@
       if (i === had[n]) i = (i + 1) % q.at.length;
       had[n] = i;
       const s = A.createBufferSource(),
-        g = gain(q.loud * (q.vary ? 0.85 + Math.random() * 0.3 : 1));
+        g = gain(q.loud * soft * (q.vary ? 0.85 + Math.random() * 0.3 : 1));
       s.buffer = pack;
       if (q.vary) s.playbackRate.value = 0.94 + Math.random() * 0.12;
       s.connect(g);
