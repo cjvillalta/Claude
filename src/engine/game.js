@@ -57,6 +57,7 @@
     bath: {},
     called: {},
     giant: { week: '', now: 0, best: 0, tries: 0 },
+    found: {}, // what has been fished out of the rivers, by name
     stars: [], // what is open at home, and how it goes there (home.js)
     paid: [],
     ring: 0, // products handed over, and until when the Ring runs
@@ -1080,7 +1081,7 @@
     const f = fresh();
     if (!old || typeof old !== 'object' || !old.heroes || !Object.keys(old.heroes).length) return f;
     let s = { ...f, ...old, v: old.v || 1 };
-    for (const k of ['settings', 'tally', 'jobs', 'hour', 'day', 'doors', 'boats', 'cub', 'giant'])
+    for (const k of ['settings', 'tally', 'jobs', 'hour', 'day', 'doors', 'boats', 'cub', 'giant', 'found'])
       s[k] = { ...f[k], ...old[k] };
     if (!old.day) s.day = { date: dayOf(old.seen || Date.now()), n: 1 };
     if (old.seed === undefined) s.seed = f.seed;

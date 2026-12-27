@@ -2,7 +2,7 @@
 src/data/lines.js   what Kraka says, and what the heroes say to each other
 src/data/story.js   on-screen words, choices, boss hints and named gear, laid over text.js and pieces.js
 src/data/scenes.js  the short scenes of every hall, in the order they play
-src/data/home.js    what is said about the harbour, the cub, the forge, the book, the giant and the shop
+src/data/home.js    what is said about the harbour, the cub, the forge, the book, the giant, the shop and the things on the shelf
 Straight quotes become curly ones. Keys that start with an underscore are notes for people and are left out."""
 
 import json, os, re, sys
@@ -71,6 +71,7 @@ home = {k: {f: h[k][f] for f in want.split() if f in h[k]} for k, want in HOME.i
 home.update({k: screen[k] for k in ('giant', 'book', 'shop') if k in screen})
 if screen.get('harbour'):
     home['harbour'].update(screen['harbour'])
+home['shelf'] = read('found-things.json')
 write('home.js', 'Words for what opens at home.', [('LF.home = ', home, '')])
 
 text = {k: v for k, v in screen.items() if k not in ('pieces', 'gift', 'bossHint', 'giant', 'book', 'shop', 'harbour')}

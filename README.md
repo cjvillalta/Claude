@@ -8,7 +8,7 @@ A Norse idle RPG. The band fights its way up the last open river while the playe
 ## Where things are
 | Folder | What is in it |
 | --- | --- |
-| `src/data` | Everything that is only information: heroes, enemies, halls, prices, words, scenes. Most of it is written by a tool, and the first line of each file says which |
+| `src/data` | Everything that is only information: heroes, enemies, halls, prices, words, scenes. Most of it is written by a tool, and the first line of each file says which. By hand: halls, enemies and giants, who looks like whom (`looks.js`), and where the small things float in the rivers (`finds.js`) |
 | `src/engine` | The fight and the rules around it. No drawing and no luck, so the same board always ends the same way |
 | `src/view` | Drawing: the board, the figures, the places, the river |
 | `src/ui` | Buttons, panels, scenes |
@@ -32,7 +32,7 @@ These open the game in Chrome by themselves. Pictures land in a folder called `l
 | --- | --- |
 | `node tools/dev/play.mjs 1 50` | A tireless player. It plays from one stage to another on a fast clock, shuffles the band, presses buttons at random, closes the game in the middle of things, and ends with a fault if the game made an error or forgot something |
 | `node tools/dev/dark.mjs` | The phone goes dark at every awkward moment, for a minute or for a night. No question and no pay may be lost, and nobody sails on without a tap |
-| `node tools/dev/film.mjs boss STAGE=50` | One sheet of pictures of a moment. The other films are places, map, trips, onward (a tap to the next level), newcomer (the first minutes at a human pace), ends (the last moment of a fight), again (starting over), feather (somebody new comes to the fire), oaths (every hero's big move, `WHO=yrsa` for one of them), scenes (the story, line by line), smoke, choices and giants. `W=320 H=568 LARGE=1 CALM=1 SPEED=2` show them on another phone |
+| `node tools/dev/film.mjs boss STAGE=50` | One sheet of pictures of a moment. The other films are places, map, trips, onward (a tap to the next level), newcomer (the first minutes at a human pace), ends (the last moment of a fight), again (starting over), feather (somebody new comes to the fire), oaths (every hero's big move, `WHO=yrsa` for one of them), scenes (the story, line by line), smoke, choices, giants and finds (the small things in the rivers and the shelf they stand on, `TRIP=1` or `SHELF=1`). `W=320 H=568 LARGE=1 CALM=1 SPEED=2` show them on another phone |
 | `node tools/dev/minutes.mjs 12` | Twelve minutes of somebody attentive who has never seen the game, with a picture and the time whenever something shows up for the first time. A later run can begin where an earlier one was: `minutes.mjs 30 12` |
 | `node tools/dev/fights.mjs print before.json` | 2,400 fights without a screen. Do it before and after a change to the rules, and `fights.mjs differ` names the stages the change touched |
 | `npm run www`, then `node tools/dev/phone.mjs` | The phone version with a pretend phone behind it: back button, age check, second copy of the save |

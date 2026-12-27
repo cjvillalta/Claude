@@ -402,6 +402,43 @@ await take();
 await tap();
 check('and they go on', await goesOn(), await see(() => LF.app.phase));
 
+/* ---------- something floats in the river ---------- */
+await begin(8);
+await win();
+const floats = () => see(() => LF.sail.afloat.map(t => t.id).join()),
+  found = () => see(() => Object.keys(LF.app.S.found).join());
+check(
+  'something lies in the water past the eighth stop',
+  (await waits()) && (await floats()) === 'horse',
+  await floats(),
+);
+await dark(1 / 120);
+check('dark for half a minute: it is still there', (await waits()) && (await floats()) === 'horse', await mouth());
+const poor = await purse();
+await page.touchscreen.tap(
+  ...(await see(() => {
+    const M = LF.sail,
+      [x, y] = M.lies(M.afloat[0]),
+      b = M.cv.getBoundingClientRect();
+    return [b.left + (x - M.x) * M.z + M.w / 2, b.top + (y - M.y) * M.z + M.ay - 14];
+  })),
+);
+await wait(200);
+check(
+  'a finger fishes it out, it pays, and the boat still waits',
+  (await found()) === 'horse' && (await purse()) > poor && (await waits()),
+  [await found(), poor, await purse()],
+);
+await again();
+check(
+  'closed right after that: it is on the shelf, and no longer in the water',
+  (await found()) === 'horse' &&
+    (await see(() => LF.app.S.doors.shelf === 1 && !LF.game.inWater(LF.app.S, 'fellsend', 8).length)),
+);
+await begin(9);
+await win();
+check('nobody fished it out: at the next stop it is still there', (await floats()) === 'horse', await floats());
+
 /* ---------- a night's pay ---------- */
 await begin(20, 12);
 const before = await purse();

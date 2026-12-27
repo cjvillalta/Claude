@@ -109,6 +109,7 @@ LF.economy = {
   },
   forge: { first: 3, again: 1, sea: 0.2, snow: 0.12, soup: 0.2 },
   giant: { seconds: 90, week: { feathers: 2, marks: 20 }, step: 0.25, marks: 5, most: 5, starts: 0.3, swells: 1.03 },
+  found: { fights: 3, feathers: 1 }, // what somebody fishes out of the river pays as much as so many fights, and the sixth thing from one river brings a feather
   /* real money, and never a feather for it. The product names have to match the ones in the two stores */
   shop: {
     from: 30,

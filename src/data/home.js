@@ -283,5 +283,196 @@ LF.home = {
   "restoredAlready": "It’s all here already. I’ve counted.",
   "restoredNone": "I’ve been through every page twice. Nothing’s been bought with this store account.",
   "plainNoHeroes": "There are no heroes for sale here. They come when you burn a feather."
+ },
+ "shelf": {
+  "name": "The Shelf",
+  "opens": "I’ve put up a shelf by the door, for what the river doesn’t want.",
+  "hint": "There’s something in the water by the ship. Tap it, and they’ll fish it out.",
+  "full": "Twenty-four. The shelf’s full, and I’ve asked the river to stop.",
+  "empty": "Nothing here yet. I’ve dusted the place for it.",
+  "missed": "It’s still in the water by {stop}.",
+  "halls": {
+   "fellsend": {
+    "six": "That’s six. The river’s got nothing else of ours.",
+    "things": [
+     {
+      "id": "horse",
+      "stop": 8,
+      "name": "A wooden horse",
+      "line": "One leg’s newer than the other three. Somebody sat up late over that.",
+      "settle": "A man from Fellsend is very glad about the horse. He’s fifty-one, and he’s asked me to leave him out of it."
+     },
+     {
+      "id": "whistle",
+      "stop": 17,
+      "name": "A bone whistle",
+      "line": "It’s for calling a dog. I blew it, and what answered wasn’t a dog."
+     },
+     {
+      "id": "skate",
+      "stop": 23,
+      "name": "One bone skate",
+      "line": "It’s cut from a horse’s shin, and there’s only the one. The ice up there is covered in circles."
+     },
+     {
+      "id": "king",
+      "stop": 28,
+      "name": "The king from a board game",
+      "line": "Somebody’s bitten him. They were losing."
+     },
+     {
+      "id": "spoon",
+      "stop": 37,
+      "name": "A spoon",
+      "line": "It says SIGNY along the handle. So there’s somebody up there eating with her fingers.",
+      "settle": "Signy’s one of the twelve from Fellsend. She eats with it and puts it back, and she’s counted the rest of ours.",
+      "raid": "It says SIGNY along the handle. Nobody here’s called Signy."
+     },
+     {
+      "id": "candle",
+      "stop": 47,
+      "name": "A candle end",
+      "line": "It’s as long as my thumbnail. They’d been saving it.",
+      "settle": "They were saving it for the end of the winter. They’ve asked me to go on saving it."
+     }
+    ]
+   },
+   "keelroof": {
+    "six": "That’s six. The sea doesn’t give things back, so I’ve had it witnessed.",
+    "things": [
+     {
+      "id": "scoop",
+      "stop": 7,
+      "name": "A bailing scoop",
+      "line": "It’s for getting the water out of a boat. There’s a hole in it. That’s the whole story."
+     },
+     {
+      "id": "vane",
+      "stop": 17,
+      "name": "A gilded vane",
+      "line": "It’s off the top of a mast, and it turns when there isn’t any wind. I’ve put a nail through it."
+     },
+     {
+      "id": "queen",
+      "stop": 27,
+      "name": "A queen",
+      "line": "She’s walrus tooth, and she’s holding her face in one hand. She saw the king’s last move."
+     },
+     {
+      "id": "shoe",
+      "stop": 37,
+      "name": "A shoe",
+      "line": "It was wet when we got it out, and it’s still wet. I’ve stood it in a bowl.",
+      "settle": "It dried out by itself, the morning the tide came back. I’ve kept the bowl.",
+      "raid": "There are four hundred and nine more on the sand. I’ve tried it against every one."
+     },
+     {
+      "id": "collar",
+      "stop": 43,
+      "name": "A dog’s collar",
+      "line": "There was a name on it. He’s chewed it off himself.",
+      "settle": "The dog came in off the boats, went along the whole shelf, and put his head through it. He hangs it up at night.",
+      "raid": "I’ve put it at the end nearest the door. Nobody’s come in for it."
+     },
+     {
+      "id": "plate",
+      "stop": 46,
+      "name": "A plate",
+      "line": "It’s got Thyra’s name on the rim. Nobody’s ever eaten off it, and nobody’s going to.",
+      "settle": "It’s got Thyra’s name on the rim. She has her herring off it now. She says it’d be a waste.",
+      "raid": "It’s got Thyra’s name on the rim. She’s turned it to the wall."
+     }
+    ]
+   },
+   "brightholt": {
+    "six": "That’s six. The wood’s been through its pockets.",
+    "things": [
+     {
+      "id": "stick",
+      "stop": 7,
+      "name": "A stick with runes on it",
+      "line": "GYDA SAYS YOU’RE TO COME HOME. Four men have read it and gone red. Ragna’s read it twice."
+     },
+     {
+      "id": "mitten",
+      "stop": 16,
+      "name": "The other red mitten",
+      "line": "It goes with the one on the tree, and it’s been darned in the same place.",
+      "settle": "The Ironwives have knitted a new pair. Bersi sleeps in one of them.",
+      "raid": "It goes with the one on the tree. There isn’t a tree now."
+     },
+     {
+      "id": "top",
+      "stop": 23,
+      "name": "A spinning top",
+      "line": "I gave it a spin, to see. Two hundred and eleven turns, and nobody woke up."
+     },
+     {
+      "id": "cap",
+      "stop": 27,
+      "name": "A nightcap",
+      "line": "We got it out of a river in the middle of winter, and it was warm."
+     },
+     {
+      "id": "pail",
+      "stop": 36,
+      "name": "A small pail",
+      "line": "The moon’s in it. I’ve tipped it out twice, and it’s still in it."
+     },
+     {
+      "id": "lantern",
+      "stop": 46,
+      "name": "A lantern, number fifty-one",
+      "line": "Vigdis hung fifty. This one’s small, and it isn’t her writing.",
+      "settle": "Vigdis hung fifty. Tove made this one. She says it was a hint.",
+      "raid": "Vigdis hung fifty. This one’s small. Nobody’s told her whose writing it is."
+     }
+    ]
+   },
+   "silverdeep": {
+    "six": "That’s six, and nobody’s charged us for one of them. I’ve checked twice.",
+    "things": [
+     {
+      "id": "token",
+      "stop": 6,
+      "name": "A toll token",
+      "line": "GOOD FOR ONE PERSON, IN. It doesn’t mention out."
+     },
+     {
+      "id": "hammer",
+      "stop": 17,
+      "name": "Thor’s hammer, very small",
+      "line": "Somebody’s made this one with the handle right.",
+      "settle": "Sindri’s seen it. He didn’t say whose it was. He’s asked if it could go at the back."
+     },
+     {
+      "id": "weight",
+      "stop": 26,
+      "name": "A lead weight",
+      "line": "It says HONEST on the bottom. I weighed it. It is."
+     },
+     {
+      "id": "map",
+      "stop": 33,
+      "name": "The only map",
+      "line": "That’s what it says at the top. It’s the tenth one I’ve seen."
+     },
+     {
+      "id": "glove",
+      "stop": 37,
+      "name": "A gold glove",
+      "line": "It was leather once. I looked inside before I put it up."
+     },
+     {
+      "id": "fish",
+      "stop": 43,
+      "name": "A wooden fish",
+      "line": "There are tooth marks in it. They’re small, and they’re all by the tail.",
+      "settle": "They put it in the river with him. It was on our jetty in the morning, so here it is.",
+      "raid": "There are tooth marks in it. Nobody can say whose."
+     }
+    ]
+   }
+  }
  }
 };

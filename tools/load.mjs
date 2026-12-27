@@ -21,6 +21,7 @@ export const FILES = [
   'data/lines',
   'data/scenes',
   'data/home',
+  'data/finds',
   'data/giants',
   'engine/battle',
   'engine/tricks',

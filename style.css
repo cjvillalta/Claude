@@ -937,6 +937,44 @@ svg {
   flex: none;
   box-shadow: 0 0 0 1px rgba(235, 192, 110, 0.6);
 }
+/* a small thing from the river: a cell of the sheet, six across and four down */
+.thing {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  background: url(assets/map/found.webp) calc(var(--c) * 20%) calc(var(--r) * 33.333%) / 600% 400% no-repeat;
+}
+#rivernote .thing {
+  margin: -20px -4px 0 -6px;
+}
+#rivernote .pay {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-weight: 700;
+  color: #ffe9bd;
+}
+#rivernote .pay svg {
+  width: 17px;
+  height: 17px;
+}
+#rivernote .pay svg:not(:first-child) {
+  margin-left: 7px;
+}
+#rivernote .pay u {
+  margin-left: auto;
+  padding-left: 14px;
+  text-decoration: none;
+  font-weight: 600;
+  color: var(--ash);
+}
+#rivernote em {
+  display: block;
+  margin-top: 5px;
+  font-style: normal;
+  color: var(--glow);
+}
 /* the word that sends the boat on to the next stop */
 #rivergo {
   position: absolute;
@@ -1939,8 +1977,40 @@ p.small {
 }
 
 /* rooms of the hall, and the boats */
-.hearth[data-room='harbour'] {
+.hearth[data-room='harbour'],
+.hearth[data-room='shelf'] {
   cursor: pointer;
+}
+/* all four boards where there is room, and otherwise the one that was tapped with its neighbours */
+.hearth[data-room='shelf'] {
+  aspect-ratio: 1.773;
+}
+@media (max-height: 760px) {
+  .hearth[data-room='shelf'] {
+    aspect-ratio: 2.3;
+  }
+}
+@media (max-height: 600px) {
+  .hearth[data-room='shelf'] {
+    aspect-ratio: 2.9;
+  }
+}
+.about {
+  margin-top: 10px;
+  font-size: 19px;
+}
+.about b {
+  font-weight: 800;
+  color: var(--glow);
+}
+.about small {
+  color: var(--ash);
+}
+.about + .lead {
+  margin-top: 1px;
+}
+.room [data-river] {
+  margin: 10px 0 4px;
 }
 .rooms {
   display: flex;
@@ -1963,6 +2033,26 @@ p.small {
 }
 .rooms svg {
   font-size: 17px;
+}
+/* four or five of them only fit with the name below */
+.many button {
+  height: 50px;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13.5px;
+  line-height: 1.1;
+}
+.many svg {
+  font-size: 19px;
+}
+.many span {
+  max-width: 100%;
+}
+.rooms.many em {
+  position: absolute;
+  margin: 0;
+  top: 6px;
+  left: calc(50% + 11px);
 }
 .rooms span {
   overflow: hidden;

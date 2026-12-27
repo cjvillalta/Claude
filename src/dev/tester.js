@@ -96,5 +96,12 @@
       }),
     ],
     ['Next giant', () => A.nextGiant()],
+    [
+      'Fill the shelf',
+      give(S => {
+        for (const h of LF.halls) for (const t of G.finds(h.id)) S.found[t.id] = 1;
+        S.doors.shelf ||= 1;
+      }),
+    ],
   ];
 })();

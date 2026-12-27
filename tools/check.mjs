@@ -163,18 +163,19 @@ const W = LF.home,
   need = (o, keys, who) => {
     for (const k of keys.split(' ')) if (!o?.[k] || (Array.isArray(o[k]) && !o[k].length)) bad('no', k, 'for', who);
   };
-need(W, 'harbour cub forge giant book shop', 'home');
+need(W, 'harbour cub forge giant book shop shelf', 'home');
 need(W.harbour, 'name boats opensLine out back feather early', 'the harbour');
 need(W.cub, 'name sizes naming fed full home gifts afterSettle', 'the cub');
 need(W.forge, 'name smith opensLine quench asks suggestions named lines', 'the forge');
 need(W.giant, 'name rule opens giants results', 'the gate');
 need(W.book, 'name opens starred unstarred empty share foot', 'the book');
+need(W.shelf, 'name opens hint full empty missed halls', 'the shelf');
 need(
   W.shop,
   'name top ring ringPlain ringSmall ringManage four heroes feathers thanks plainCancelled restored restoredAlready restoredNone plainNoHeroes',
   'the stall',
 );
-for (const f of ['harbour', 'boats', 'den', 'vaka', 'lamps', 'hill', 'smithy', 'farlight', 'feather'])
+for (const f of ['harbour', 'boats', 'den', 'vaka', 'lamps', 'hill', 'smithy', 'farlight', 'feather', 'shelf'])
   file(`assets/scenes/${f}.webp`, 'home');
 file('assets/gear.webp', 'the smithy');
 for (const list of Object.values(E.harbour.boats))
@@ -196,6 +197,35 @@ for (const l of [...W.cub.fed, ...W.cub.home, ...Object.values(W.cub.gifts), W.c
   slots(l, ['cub', 'hero', 'her', 'n'], 'the cub');
 for (const l of [...W.forge.lines, ...W.forge.named]) slots(l, ['thing', 'hero', 'She', 'n'], 'the forge');
 for (const l of Object.values(W.giant.results).flat()) slots(l, ['seconds'], 'the gate');
+/* the small things in the rivers: six in each, never by a boss, every one in the water with a line of Kraka's, who never guesses */
+file('assets/map/found.webp', 'the shelf');
+file('assets/map/floes.webp', 'the shelf');
+slots(W.shelf.missed, ['stop'], 'the shelf');
+const met = new Set();
+for (const h of LF.halls) {
+  const q = W.shelf.halls[h.id];
+  need(q, 'six things', 'the shelf of ' + h.id);
+  if (q.things.length !== 6) bad(q.things.length, 'things in the river of', h.id, 'and the sheet has room for six');
+  for (const t of q.things) {
+    need(t, 'id stop name line', 'the shelf');
+    if (met.has(t.id)) bad('two things called', t.id);
+    met.add(t.id);
+    if (!(t.stop > 0 && t.stop < 50) || t.stop % 10 === 0) bad(t.id, 'lies by stop', t.stop, 'where there is a boss');
+    const [x, y] = LF.finds[h.id][t.id] || [];
+    const Q = LF.routes[h.id].water,
+      i = Math.max(
+        1,
+        Q.findIndex(q => q[0] < y),
+      ),
+      [p, q2] = [Q[i - 1], Q[i]],
+      k = (p[0] - y) / (p[0] - q2[0]),
+      bank = s => p[s] + (q2[s] - p[s]) * k;
+    if (!(x > bank(1) + 45 && x < bank(2) - 45)) bad(t.id, 'lies on land, at', x, y);
+    for (const l of [t.line, t.settle, t.raid])
+      if (/!|\b(think|guess|suppose|maybe|perhaps|probably|might|wonder|believe|hope|seem|expect)/i.test(l || ''))
+        bad('Kraka guesses about', t.id);
+  }
+}
 for (const id of E.shop.bundle.heroes) if (!LF.heroes[id]) bad('nobody called', id, 'in the bundle');
 /* every sound the code asks for is in the file, and every hall has its tune */
 const code = d =>

@@ -42,6 +42,7 @@ const sitDown = ({ first, chance, so, large, calm }) => {
       gate: 0,
       shuffled: 0,
       closed: 0,
+      fished: 0,
     }),
     pressed = (window.pressed = new Set(so?.pressed));
   let seed = (chance * 7919) % 233280;
@@ -208,6 +209,23 @@ const sitDown = ({ first, chance, so, large, calm }) => {
       $('#go')?.click();
       return;
     }
+    // whatever floats where a finger can reach it
+    if (M.open && ['wait', 'look'].includes(M.phase) && luck() < 0.6)
+      for (const t of M.afloat) {
+        const [x, y] = M.lies(t),
+          b = M.cv.getBoundingClientRect(),
+          at = {
+            clientX: b.left + (x - M.x) * M.z + M.w / 2,
+            clientY: b.top + (y - M.y) * M.z + M.ay - 14,
+            pointerId: 1,
+            bubbles: true,
+          };
+        if (document.elementFromPoint(at.clientX, at.clientY) !== M.cv) continue;
+        for (const e of ['pointerdown', 'pointerup']) M.cv.dispatchEvent(new PointerEvent(e, at));
+        if (S.found[t.id]) seen.fished++;
+        else S.forgot = `can’t fish out ${t.id} (${M.phase})`;
+        return;
+      }
     // the boat waits for the word, and so does whoever beat them
     if (LF.sail.stay && luck() < 0.6) {
       press($('#rivergo'));

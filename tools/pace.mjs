@@ -1,6 +1,6 @@
 /* plays the game like an attentive player, without a screen, and prints how long each boss took.
    They start over whenever Kraka would tell them to. The clock counts the trips over the map too, but nobody who stops to look.
-   node tools/pace.mjs [minutes] [-v every fight] [-gear leave gear out] [-draw leave draws out] [-settle] [-stay never start over] [-full pace of the stores] */
+   node tools/pace.mjs [minutes] [-v every fight] [-gear leave gear out] [-draw leave draws out] [-settle] [-find leave what floats in the river] [-stay never start over] [-full pace of the stores] */
 import load from './load.mjs';
 const LF = load(),
   G = LF.game,
@@ -51,6 +51,9 @@ while (clock < mins * 60) {
     out = G.settleFight(S, rep),
     k = out.boss ? 'boss' : 'normal';
   clock += by ? E.timing.pass / Math.min(2, fast) : G.lasts(rep, n, S.stage > n, fast);
+  if (!has('-find'))
+    for (const t of G.inWater(S, LF.cairn(n).hall.id, S.best - n + ((n - 1) % 50) + 1))
+      G.fish(S, LF.cairn(n).hall.id, t.id);
   (lens[k] ??= []).push(rep.seconds);
   if (!rep.win) {
     lost++;

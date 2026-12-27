@@ -66,6 +66,10 @@
     brightholt: { art: () => 'lantern', wide: 84, one: 'lantern', many: 'lanterns', tap: 'a lantern' },
     silverdeep: { art: () => 'ladder', wide: 92, one: 'torch', many: 'torches', tap: 'a ladder' },
   };
+  /* the sheet of small things: cells of 240, their foot at 224. And what they float on: cells of 300 by 160, where the middle of a thing stands at 92 */
+  const CELL = 240,
+    FOOT = 224,
+    FLOE = [300, 160, 92];
   const RIDE = 12,
     CHAINS = { silverdeep: [5, 12, 21, 31] }; // how long the ride home takes, and at which stops the ship is let down to the next lake
   const KEEP = [
@@ -112,6 +116,7 @@
     by: null,
     still: [true, true],
     caught: 0,
+    pulled: null, // what somebody has just fished out, on its way to the ship
     sums: [], // pass asks about the fire ahead, by is what happens as the ship goes past it, still: whether it lies still before and after this leg. sums: the silver that rises from each fire
     over: [], // what lies over the map at the bottom
     held: null, // stay: the boat waits for the player's word. held: where it waits while they look along the river
@@ -253,10 +258,16 @@
       const y = LF.routes[hall].stops[n - 1][1];
       for (const m of LF.routes[hall].marks) if (m.y > y - 1300 && m.y - m.h < y + 900) load('landmark-' + m.id);
       if (this.homeward(stage)) for (const t of this.long) load(t);
+      if (LF.game.inWater(LF.app.S, hall, Math.max(n, this.where(to).n) + 2).length) ['found', 'floes'].forEach(load);
       return Promise.all([...this.needs(stage), ...this.needs(to)].map(load));
     },
     ready(stage) {
       return this.needs(stage).every(k => got[k]);
+    },
+    /* a picture of the map's, for the shelf at home. Nothing until it has come */
+    pic(n) {
+      if (!got[n]) load(n);
+      return got[n] || null;
     },
 
     /* the pictures a hall's map is made of */
@@ -319,6 +330,9 @@
       this.bits = [];
       this.tell('');
       LF.audio.play('sail');
+      const near = t => Math.abs(this.lies(t)[1] - p.y + 200) < 400;
+      if (this.stay && this.afloat.some(near))
+        LF.app.once('afloat', () => (this.say = [['kraka', LF.home.shelf.hint]])); // the first time, Kraka says what to do
     },
     /* off to the next stop. What hasn't been said on board yet is said on the way */
     cast() {
@@ -507,7 +521,7 @@
       const n = held ? held.from : this.go(LF.app.S.stage),
         p = this.spot(n),
         H = this.H;
-      for (const t of [...this.pieces(this.hall), 'marks', this.boat(), 'ship-sail']) load(t);
+      for (const t of [...this.pieces(this.hall), 'marks', this.boat(), 'ship-sail', 'found', 'floes']) load(t);
       this.show('look');
       Object.assign(this, {
         at: n,
@@ -532,14 +546,26 @@
       });
       this.look = this.y = this.hold(p.y);
       this.lit = clamp(LF.app.S.runBest - this.base, 0, 50);
-      $('#rivertop span').textContent = this.lit === 1 ? `One ${H.one} lit` : `${this.lit} ${H.many} lit`;
-      this.tell(`<span>Tap ${H.tap} to read what Kraka wrote about it.</span>`);
+      this.count();
+      this.tell(
+        `<span>Tap ${H.tap} to read what Kraka wrote about it${LF.game.inWater(LF.app.S, this.hall, this.won).length ? ', and whatever floats to fish it out' : ''}.</span>`,
+      );
+    },
+    /* the top line: how many fires burn on this river, and how much has been fished out of it */
+    count() {
+      const H = this.H,
+        n = LF.game.foundIn(LF.app.S, this.hall),
+        all = LF.game.finds(this.hall).length;
+      $('#rivertop span').textContent =
+        (this.lit === 1 ? `One ${H.one} lit` : `${this.lit} ${H.many} lit`) +
+        (n || LF.game.inWater(LF.app.S, this.hall, this.won).length ? `, ${n} of ${all} found` : '');
     },
     show(how) {
       this.open = !!how;
       this.looking = how === 'look';
       this.pass = this.by = null;
       this.sums = [];
+      this.pulled = null;
       if (how !== 'whole') this.all = null;
       const el = $('#sail');
       el.hidden = !how;
@@ -550,6 +576,7 @@
         this.phase = '';
         this.wait = 0;
         this.tell('');
+        LF.app.offMap();
       }
     },
     leave() {
@@ -863,7 +890,9 @@
         if ((this.sayIn -= dt) <= 0 && this.say.length) {
           const q = this.say.shift();
           this.sayIn = this.sayFor(q);
-          this.tell(`${LF.heroes[q[0]] ? `<img src="${LF.ui.face(q[0])}" alt="">` : ''}<span>${q[1]}</span>`);
+          this.tell(
+            `${LF.heroes[q[0]] || q[0] === 'kraka' ? `<img src="${LF.ui.face(q[0])}" alt="">` : ''}<span>${q[1]}</span>`,
+          );
         }
       }
       // the camera keeps the boat below the middle, so there is more to see ahead
@@ -913,6 +942,7 @@
         if (!b.smoke) b.vy += 90 * dt;
       }
       this.bits = this.bits.filter(b => b.t < b.life);
+      if (this.pulled && (this.pulled.t += dt) > 1) this.pulled = null;
       for (const s of this.sums) s.t += dt;
       this.sums = this.sums.filter(s => s.t < 1.3);
     },
@@ -1183,8 +1213,14 @@
       this.foam(c, me);
       list.push([me.y + 40, () => this.vessel(c, me)]);
       if (!this.base && LF.app.S.best >= 20) list.push([this.wolfAt()[1], () => this.wolf(c)]);
+      if (!this.all)
+        for (const t of this.afloat) {
+          const p = this.lies(t);
+          if (p[1] > top - 60 && p[1] < bot + 140) list.push([p[1], () => this.thing(c, t, p)]);
+        }
       list.sort((a, b) => a[0] - b[0]);
       for (const l of list) l[1]();
+      if (this.pulled) this.lift(c, me);
       this.fly(c);
       this.paid(c);
       const named =
@@ -1839,12 +1875,123 @@
           continue;
         }
         c.globalAlpha = 1 - k;
-        c.fillStyle = k < 0.4 ? '#fff0c0' : '#ffae52';
+        c.fillStyle = b.wet ? '#dff6ff' : k < 0.4 ? '#fff0c0' : '#ffae52';
         c.beginPath();
         c.arc(b.x, b.y, 6.5 * (1 - k * 0.6), 0, 7);
         c.fill();
       }
       c.globalAlpha = 1;
+    },
+    /* ---------- small things in the water ----------
+       Six in every river (data/finds.js). The bow pushes them aside, and they drift back behind the ship */
+    get afloat() {
+      return got.found && !this.past ? LF.game.inWater(LF.app.S, this.hall, this.won) : [];
+    },
+    lies(t) {
+      const [x, y] = LF.finds[this.hall][t.id],
+        me = this.spot(this.at),
+        [l, r] = this.bank(y),
+        k = smooth(clamp(1.5 - Math.hypot(me.x - x, (me.y - y) * 0.9) / 120, 0, 1)),
+        // always to the bank it lies nearer to, so that it never jumps across the bow
+        to = x * 2 < l + r ? Math.max(l + 40, Math.min(x, me.x - 125)) : Math.min(r - 40, Math.max(x, me.x + 125));
+      return [lerp(x, to, k), y + 40 * k];
+    },
+    /* one of them, foot at 0, 0 */
+    picture(c, id, s) {
+      const all = LF.game.finds(this.hall),
+        i = all.findIndex(t => t.id === id),
+        row = LF.halls.findIndex(h => h.id === this.hall);
+      c.drawImage(got.found, i * CELL, row * CELL, CELL, CELL, -s / 2, (-s * FOOT) / CELL, s, s);
+    },
+    thing(c, t, [x, y]) {
+      const now = this.now + t.stop * 1.7, // no two of them bob in step
+        calm = LF.scene.calm,
+        s = clamp(48 * this.px, 98, 150),
+        bob = calm ? 0 : S(now * 1.9) * s * 0.03,
+        g = c.createRadialGradient(x, y - s * 0.3, 4, x, y - s * 0.3, s * 1.15);
+      g.addColorStop(0, `rgba(255,236,170,${calm ? 0.5 : 0.42 + 0.14 * S(now * 2.6)})`);
+      g.addColorStop(1, 'rgba(255,220,140,0)');
+      c.fillStyle = g;
+      c.fillRect(x - s * 1.2, y - s * 1.5, s * 2.4, s * 2.4);
+      for (const k of calm ? [0.4] : [0, 0.5]) {
+        const f = (now * 0.42 + k) % 1,
+          r = s * (0.72 + (calm ? 0.16 : f * 0.5));
+        c.strokeStyle = `rgba(240,252,255,${0.6 * (calm ? 0.6 : 1 - f)})`;
+        c.lineWidth = 3;
+        c.beginPath();
+        c.ellipse(x, y + s * 0.12, r, r * 0.4, 0, 0, 7);
+        c.stroke();
+      }
+      c.save();
+      c.translate(x, y + bob);
+      if (!calm) c.rotate(S(now * 1.3) * 0.05);
+      if (got.floes) {
+        const [w, h, mid] = FLOE,
+          k = (s * 1.5) / w;
+        c.drawImage(got.floes, this.base % 200 < 100 ? 0 : w, 0, w, h, (-w / 2) * k, -mid * k, w * k, h * k);
+      }
+      c.fillStyle = 'rgba(24,14,40,.3)';
+      c.beginPath();
+      c.ellipse(0, 0, s * 0.33, s * 0.075, 0, 0, 7);
+      c.fill();
+      this.picture(c, t.id, s);
+      c.restore();
+      const w = (now * 0.5) % 1;
+      if (!calm && w < 0.36) this.glint(c, x + s * 0.24, y - s * 0.66 + bob, s * 0.24 * S((w / 0.36) * Math.PI));
+    },
+    glint(c, x, y, r) {
+      c.fillStyle = '#fffbe6';
+      c.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4,
+          q = i % 2 ? r * 0.2 : r;
+        c.lineTo(x + Math.cos(a) * q, y + S(a) * q);
+      }
+      c.fill();
+    },
+    /* up out of the water and over to the ship. From far away it only rises, and is gone */
+    lift(c, me) {
+      const p = this.pulled,
+        k = clamp(p.t / 0.85, 0, 1),
+        far = Math.hypot(me.x - p.x, me.y - p.y) > 700,
+        s = clamp(48 * this.px, 98, 150) * (far ? 1 : lerp(1.25, 0.6, k)),
+        e = smooth(k);
+      c.save();
+      c.globalAlpha = clamp((1 - k) * 4, 0, 1);
+      if (LF.scene.calm || far) c.translate(p.x, p.y - 90 * e);
+      else c.translate(lerp(p.x, me.x, e), lerp(p.y, me.y - 50, e) - S(k * Math.PI) * 150);
+      this.picture(c, p.id, s);
+      c.restore();
+    },
+    /* a finger on one of them fishes it out. Beside it, the tap means the map */
+    grab(e) {
+      if (!['in', 'fire', 'wait', 'sail', 'land', 'look'].includes(this.phase) || this.way) return false;
+      const b = this.cv.getBoundingClientRect();
+      for (const t of this.afloat) {
+        const [x, y] = this.lies(t),
+          X = (x - this.x) * this.z + this.w / 2,
+          Y = (y - this.y) * this.z + this.ay - 14;
+        if (Math.hypot(X - e.clientX + b.left, Y - e.clientY + b.top) > 36) continue;
+        const q = LF.app.fish(this.hall, t.id);
+        if (!q) return false;
+        this.pulled = { id: t.id, x, y, t: 0 };
+        if (!LF.scene.calm)
+          for (let i = 0; i < 16; i++)
+            this.bits.push({
+              x: x + (Math.random() - 0.5) * 60,
+              y,
+              vx: (Math.random() - 0.5) * 150,
+              vy: -70 - Math.random() * 120,
+              t: 0,
+              life: 0.5 + Math.random() * 0.4,
+              wet: true,
+            });
+        this.sayIn = 5.5; // what is being said on board waits
+        this.tell(LF.ui.foundNote(q));
+        if (this.looking) this.count();
+        return true;
+      }
+      return false;
     },
     /* what each fire paid comes aboard: it stands over the fire for a moment, then it's off to wherever the ship is by now. The size stays the same however far away the map is */
     paid(c) {
@@ -2006,7 +2153,7 @@
       let p = null;
       cv.addEventListener('pointerdown', e => {
         if (this.phase !== 'look') {
-          this.skip();
+          if (!this.grab(e)) this.skip();
           return;
         }
         p = this.finger = { y: e.clientY, x: e.clientX, look: this.y, t: e.timeStamp, last: e.clientY, v: 0, far: 0 };
@@ -2046,6 +2193,7 @@
     },
     /* tap a stop to read what Kraka wrote about it */
     tap(e) {
+      if (this.grab(e)) return;
       const b = this.cv.getBoundingClientRect(),
         x = this.x + (e.clientX - b.left - this.w / 2) / this.z,
         y = this.y + (e.clientY - b.top - this.ay) / this.z;

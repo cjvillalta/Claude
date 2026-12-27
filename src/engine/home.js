@@ -1,5 +1,5 @@
 /* home.js: what the band has at Vaka besides the fire. Boats in the harbour, the wolf cub, the forge, the weekly giant, and what money can bring.
-   Each opens after its hall is lit, one at a time. Rules only, nothing is drawn here. The words are in data/home.js and the numbers in data/economy.js. */
+   Each opens after its hall is lit, one at a time, and the shelf with the first thing that is put on it. Rules only, nothing is drawn here. The words are in data/home.js and the numbers in data/economy.js. */
 (() => {
   const LF = globalThis.LF,
     E = LF.economy,
@@ -114,6 +114,35 @@
       .filter(j => j !== i)
       .flatMap(j => boat(S, j).who);
     b.who = b.who.filter(id => S.heroes[id] && !S.board[id] && !others.includes(id));
+    return got;
+  };
+
+  /* ---------- the shelf ----------
+   Six small things lie in every river. Each is there from the moment its stop is won until the player fishes it out, also on a later trip, and then it stands on the shelf at Vaka for good.
+   It pays as much as a few fights, and the sixth from one river has a feather in it. */
+  const L = LF.home.shelf.halls;
+  G.finds = hall => L[hall]?.things || [];
+  G.inWater = (S, hall, won) => G.finds(hall).filter(t => t.stop <= won && !S.found[t.id]);
+  G.foundIn = (S, hall) => G.finds(hall).filter(t => S.found[t.id]).length;
+  /* what Kraka writes about it: some of it changes once that hall's question has been answered */
+  G.aboutFind = (S, hall, t) => t[S.choices[hall]] || t.line;
+  G.fish = (S, hall, id) => {
+    const t = G.finds(hall).find(t => t.id === id);
+    if (!t || S.found[id]) return null;
+    S.found[id] = 1;
+    S.doors.shelf ||= 1;
+    const n = G.foundIn(S, hall),
+      got = {
+        t,
+        hall,
+        n,
+        silver: Math.ceil(E.found.fights * G.silverFor(S, Math.max(1, S.runBest))),
+        feathers: n === G.finds(hall).length ? E.found.feathers : 0,
+        all: Object.keys(L).every(h => G.foundIn(S, h) === G.finds(h).length),
+      };
+    S.silver += got.silver;
+    S.tally.silver += got.silver;
+    S.feathers += got.feathers;
     return got;
   };
 

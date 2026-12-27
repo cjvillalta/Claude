@@ -1019,6 +1019,21 @@
         feathers: sum('feathers'),
       };
     },
+    /* a thing comes out of the river. The first one opens the shelf, and Kraka says so once they are off the map */
+    fish(hall, id) {
+      const S = this.S,
+        q = G.fish(S, hall, id);
+      if (!q) return null;
+      LF.audio.play('found');
+      LF.services.haptic('light');
+      LF.services.track('found', { id, of: Object.keys(S.found).length });
+      if (q.feathers) LF.saga.write(S, q.all ? LF.home.shelf.full : LF.home.shelf.halls[hall].six, 'find');
+      this.changed();
+      return q;
+    },
+    offMap() {
+      if (this.S.doors.shelf === 1) this.once('shelf', () => this.opened('shelf'));
+    },
     /* something opens at home. The giant has a scene of its own on the road, for everything else Kraka has a line */
     opened(k) {
       if (!k) return;
@@ -1029,6 +1044,7 @@
           book: W.book.opens,
           cub: W.cub.naming.asks,
           forge: W.forge.opensLine[S.choices.silverdeep],
+          shelf: W.shelf.opens,
         }[k];
       LF.services.track('door', { k });
       U.build();

@@ -234,7 +234,7 @@
         L = R.left?.(S),
         Q = R.right?.(S),
         side = (q, c) => (q ? `<div class="lv ${c}"><b>${q[0]}</b><span>${q[1]}</span></div>` : '');
-      p.innerHTML = `<div class="hearth" data-room="${this.room}"><canvas></canvas>${side(L, '')}${side(Q, 'right')}</div>${open.length > 1 ? `<div class="rooms" role="tablist">${open.map(k => `<button role="tab" data-room="${k}" aria-selected="${k === this.room}">${ico(ROOMS[k].ico)}<span>${ROOMS[k].name(S)}</span><em ${k !== this.room && ROOMS[k].mark(S) ? '' : 'hidden'}></em></button>`).join('')}</div>` : ''}<div class="room"></div>`;
+      p.innerHTML = `<div class="hearth" data-room="${this.room}"><canvas></canvas>${side(L, '')}${side(Q, 'right')}</div>${open.length > 1 ? `<div class="rooms${open.length > 3 ? ' many' : ''}" role="tablist">${open.map(k => `<button role="tab" data-room="${k}" aria-selected="${k === this.room}">${ico(ROOMS[k].ico)}<span>${ROOMS[k].name(S)}</span><em ${k !== this.room && ROOMS[k].mark(S) ? '' : 'hidden'}></em></button>`).join('')}</div>` : ''}<div class="room"></div>`;
       for (const b of p.querySelectorAll('.rooms button'))
         b.onclick = () => {
           LF.audio.play('tap');

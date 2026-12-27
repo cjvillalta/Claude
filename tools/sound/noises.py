@@ -1202,6 +1202,33 @@ def woods(i):
     )
 
 
+def found(i):
+    '''a small thing comes up out of the water: a drop, what runs off it, and two light notes, D and G'''
+    drop = (
+        lambda f, g, sec: np.sin(2 * np.pi * np.cumsum(f * (g / f) ** (T(sec) / sec)) / SR)
+        * np.exp(-T(sec) / (sec * 0.3))
+        * rise(T(sec), 0.002)
+    )
+    return short(
+        room(
+            mix(
+                (swish(0.34, lambda u: 1500 + 1900 * u, 0.9, lambda u: min(1, u / 0.08) * (1 - u) ** 2.2), 0, 0.34),
+                (drop(380, 1180, 0.13), 0.02, 0.8),
+                (drop(620, 1650, 0.08), 0.15, 0.34),
+                (drop(540, 1420, 0.07), 0.27, 0.22),
+                (grains(0.5, 34, 1800, 5200, 0.003, lambda u: (1 - u) ** 1.4), 0.06, 0.16),
+                (B.lyre(hz('D5'), 1.0, 0.8, 1.3, 0.6), 0.17, 0.55),
+                (B.lyre(hz('G5'), 1.2, 0.9, 1.6, 0.6), 0.32, 0.75),
+                (B.bell(hz('D6'), 1, 0.5), 0.34, 0.09),
+            ),
+            0.8,
+            0.24,
+            5200,
+        ),
+        1.5,
+    )
+
+
 # ---------- how many of each, how loud (dB, the loudest is 0), and whether its height may vary a little ----------
 ALL = [
     ('hit', hit, 5, -8, 1),
@@ -1253,6 +1280,7 @@ ALL = [
     ('eldrid', blaze, 1, -7, 1),
     ('groa', dawn, 2, -8, 0),
     ('woods', woods, 1, -7, 1),
+    ('found', found, 1, -7, 1),
 ]
 
 
