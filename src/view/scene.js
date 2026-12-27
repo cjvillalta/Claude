@@ -20,7 +20,7 @@
   const TRIPS = new Set(['ride', 'carry', 'stride', 'dive', 'sit']); // ways of moving that only bosses' tricks know: view/tricks.js
   const SNOW = 54,
     DEG = Math.PI / 180,
-    rise = q => 24 * (1 - (1 - Math.min(1, q.t / q.life)) ** 2); // how far a number has gone up by now
+    rise = q => 24 * (1 - (1 - Math.min(1, q.t / q.up)) ** 2); // how far a number has gone up by now
 
   const img = {},
     waiting = {};
@@ -491,18 +491,34 @@
         q = f.film?.at('chest', K) || [0, -180 * K];
       return [f.x + q[0], f.y - f.lift + q[1] - (h - 52) * K * 2.2];
     },
-    /* a number jumps out beside whoever has been hit or helped, a little further away for as long as another number is still being read there */
+    /* a number jumps out beside whoever has been hit or helped, a little further away for as long as another number is still being read there.
+       Whatever else reaches the same person within half a second is counted into the number that is already there. Otherwise nobody could read anything late in the game, when everybody strikes and heals at once */
     num(f, x, y, life, o) {
-      const text = (o.heal ? '+' : '') + LF.short(o.n),
-        w = text.length * (o.big ? 6.6 : o.dot ? 3.3 : 4.1),
-        h = o.big ? 22 : 15;
+      const what = o.heal ? 'heal' : o.dot ? 'dot' : 'hit',
+        write = q => {
+          q.text = (q.heal ? '+' : '') + LF.short(q.n);
+          q.w = q.text.length * (q.big ? 6.6 : q.dot ? 3.3 : 4.1);
+          q.h = q.big ? 22 : 15;
+          return q;
+        },
+        on = this.fx.find(q => q.kind === 'num' && q.f === f && q.what === what && q.t < 0.5);
+      if (on) {
+        on.n += o.n;
+        on.big ||= o.big;
+        on.more++;
+        on.last = on.t;
+        on.life = on.t + life;
+        write(on);
+        return;
+      }
+      const { w, h } = write(o);
       let best,
         least = 1e9;
       for (let i = 0; i < 12 && least; i++) {
         const at = o.heal ? [x + (Math.random() - 0.5) * 16 * i, y - i * 7] : this.numAt(f, x, y, i);
         let over = 0;
         for (const q of this.fx) {
-          if (q.kind !== 'num' || q.t > 0.6) continue;
+          if (q.kind !== 'num' || q.life - q.t < 0.2) continue;
           const dx = w + q.w - Math.abs(q.x - at[0]),
             dy = (h + q.h) / 2 - Math.abs(q.y - rise(q) - at[1]);
           if (dx > 0 && dy > 0) over += dx * dy;
@@ -512,7 +528,7 @@
           best = at;
         }
       }
-      this.add('num', ...best, life, { ...o, text, w, h });
+      this.add('num', ...best, life, { ...o, f, what, up: life, more: 0, last: -1 });
     },
     /* where a number starts. A boss is hit so often that the numbers would hide the face, so they rise beside it, left and right in turn. more: how many places were taken already */
     numAt(f, x, y, more) {
@@ -1960,7 +1976,9 @@
           const y = q.y - rise(q);
           c.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1;
           const z =
-            (q.big ? 27 : q.heal ? 18 : q.dot ? 13 : 16) * (q.t < 0.1 ? 0.7 + q.t * 4 : 1.1 - Math.min(0.1, q.t - 0.1));
+            ((q.big ? 27 : q.heal ? 18 : q.dot ? 13 : 16) + Math.min(4, q.more)) *
+            (q.t < 0.1 ? 0.7 + q.t * 4 : 1.1 - Math.min(0.1, q.t - 0.1)) *
+            (1 + 0.16 * Math.max(0, 1 - (q.t - q.last) / 0.16)); // it jumps a little whenever it goes up
           c.font = `900 ${z}px Grenze, Georgia, serif`;
           c.textAlign = 'center';
           c.lineJoin = 'round';
