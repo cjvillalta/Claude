@@ -6,6 +6,7 @@
   const LF = globalThis.LF,
     B = LF.Battle,
     TR = LF.tricks,
+    VW = LF.vows,
     S = Math.sin,
     R = LF.road,
     V = R.V,
@@ -211,6 +212,7 @@
       this.gold = battle.gold || [];
       this.shots = [];
       TR.reset(this);
+      VW.reset(this);
       this.cairn = cairn;
       if (place) this.setPlace(place);
     },
@@ -277,6 +279,7 @@
       }
       if (this.battle) this.drain();
       TR.update(this, dt);
+      VW.update(this, dt);
       if (mode === 'place' && this.mile > this.world)
         this.world =
           this.mile - this.world < 0.01 ? this.mile : this.world + (this.mile - this.world) * Math.min(1, dt * 7); // stopped on the way: the road glides on to the board
@@ -624,6 +627,7 @@
       if (!ev.length) return;
       const snd = this.sound || (() => {});
       for (const e of ev) {
+        VW.event(this, e);
         if (e.k === 'hit') {
           const f = this.fig(e.v),
             s = this.fig(e.u);
@@ -734,19 +738,13 @@
         else if (e.k === 'oath') {
           const f = this.fig(e.u),
             h = LF.heroes[f.id];
-          const [x, y] = this.chest(f);
-          this.add('burst', x, y, 0.7, { col: h.field[0], r: 78 });
-          this.add('ring', f.x, f.y, 0.7, { col: h.field[0], r: 46 });
+          VW.begin(this, f);
           this.say(f, h.oath.says, h.field[0], 1.5, true);
           snd('oath', f.x);
           this.onOath?.(f.id);
           if (this.battle.units.some(u => u.boss)) this.hold = 0.12;
-        } else if (e.k === 'net') {
-          const X = e.r - 1.5,
-            Z = e.c + 0.9;
-          this.add('net', xAt(X, Z), yAt(Z), 2.2, {});
-          snd('net');
-        } else if (e.k === 'slam') {
+        } else if (e.k === 'net') snd('net');
+        else if (e.k === 'slam') {
           const f = this.fig(e.u);
           if (!f) continue;
           this.add('crack', f.x, f.y, 0.8, { r: 74 });
@@ -760,10 +758,6 @@
               dust: true,
             });
           snd('heavy', f.x);
-        } else if (e.k === 'drain') {
-          const a = this.fig(e.u),
-            b = this.fig(e.v);
-          if (a && b) this.add('thread', 0, 0, 0.6, { a, b });
         } else if (e.k === 'leap') snd('leap');
         else if (e.k === 'block') {
           const w = this.battle.wall?.cells?.[0];
@@ -780,13 +774,9 @@
           }
           snd('shot');
         } else if (e.k === 'blaze') snd('feed');
-        else if (e.k === 'write' || e.k === 'name' || e.k === 'woken' || e.k === 'warm' || e.k === 'half') {
-          const f = this.fig(e.v ?? e.u);
-          if (f) {
-            const col = { write: '#cfe6ee', name: '#ffd48a', woken: '#ffe3a8', warm: '#ffb454', half: '#efe6d2' }[e.k];
-            this.add('ring', f.x, f.y, 0.5, { col, r: e.k === 'half' ? 20 : 34 });
-            if (e.k === 'write') this.add('rune', f.x, this.chest(f, 96)[1], 0.8, { col });
-          }
+        else if (e.k === 'half') {
+          const f = this.fig(e.v);
+          if (f) this.add('ring', f.x, f.y, 0.5, { col: '#efe6d2', r: 20 });
         } else if (e.k === 'broth') {
           const a = this.fig(e.u),
             f = this.fig(e.v);
@@ -878,12 +868,14 @@
         c.fillRect(0, 0, W, V.H);
       }
       this.board(c);
+      VW.floor(this, c);
       const list = [...this.figs.values()].filter(f => f.ready && f.alpha > 0.01),
         top = f => this.drag?.id === f.id;
       // far things first: roadside, cairns, people, walls and fires share one order
       const all = [];
       if (art) this.painted(all, c, r, s);
       TR.standing(this, all, c);
+      VW.standing(this, all, c);
       for (const f of list)
         if (!top(f)) {
           this.shadow(c, f);
@@ -900,7 +892,11 @@
         }
         for (const q of b.fires || [])
           for (const [k, l] of q.cells)
-            all.push([k + 0.3, () => this.fire(c, cellX(k, l), footY(k) + 4, 20 * kAt(k), k + l)]);
+            for (const [x, z, s] of [
+              [-0.24, 0.62, 19],
+              [0.2, 0.42, 30],
+            ])
+              all.push([k + z, () => this.fire(c, xAt(l - 2 + x, k + z), yAt(k + z) + 6, s * kAt(k), k + l * 2 + z)]);
       }
       all.sort((a, z) => z[0] - a[0]);
       for (const q of all) q[1]();
@@ -1025,20 +1021,58 @@
     wall(c, cells) {
       const cs = cells.slice().sort((a, b) => a[1] - b[1]),
         Z = cs[0][0] + 0.62,
+        k = kAt(Z) * V.fig,
         x0 = xAt(cs[0][1] - 2.46, Z),
         x1 = xAt(cs[cs.length - 1][1] - 1.54, Z),
+        up = clamp((this.tau - this.battle.wall.from) / 2.2, 0, 1),
         y = yAt(Z),
-        h = 34 * kAt(Z) * V.fig;
-      c.fillStyle = 'rgba(18,15,16,.3)';
-      c.fillRect(x0 + 2, y, x1 - x0 - 2, 5);
+        h = 58 * k * (up + 0.22 * S(up * Math.PI)); // it comes up with a bang and settles
+      c.fillStyle = 'rgba(18,8,24,.34)';
+      c.beginPath();
+      c.ellipse((x0 + x1) / 2, y + 2, (x1 - x0) / 2 + 8, 9 * k, 0, 0, 7);
+      c.fill();
       c.fillStyle = INK;
-      c.fillRect(x0 - 2, y - h - 2, x1 - x0 + 4, h + 4);
-      for (let i = 0; i < 3; i++) {
-        c.fillStyle = ['#a87b4a', '#8f6439', '#7a5230'][i];
-        c.fillRect(x0, y - h + (i * h) / 3 + (i ? 1 : 0), x1 - x0, h / 3 - 1);
+      c.beginPath();
+      c.roundRect(x0 - 2.5, y - h - 2.5, x1 - x0 + 5, h + 5, 5);
+      c.fill();
+      // four long planks, seen from below
+      for (let i = 0; i < 4; i++) {
+        const t = y - h + (i * h) / 4;
+        c.fillStyle = ['#c08d57', '#a87a48', '#96693c', '#835a33'][i];
+        c.fillRect(x0, t + 0.8, x1 - x0, h / 4 - 1.2);
+        c.fillStyle = 'rgba(58,28,20,.35)';
+        c.fillRect(x0 + ((i * 37) % 60) + 12, t + h * 0.12, 34, 1.2);
+        c.fillRect(x1 - ((i * 53) % 70) - 48, t + h * 0.16, 28, 1.2);
       }
-      c.fillStyle = '#4b3018';
-      for (let x = x0 + 14; x < x1 - 8; x += 46) c.fillRect(x, y - h, 5, h);
+      c.fillStyle = 'rgba(255,240,206,.75)';
+      c.fillRect(x0 + 2, y - h + 0.6, x1 - x0 - 4, 1.8);
+      // the crosspieces with their nails, and two of the legs sticking out
+      for (const p of [0.16, 0.84]) {
+        const x = lerp(x0, x1, p);
+        c.fillStyle = INK;
+        c.fillRect(x - 7 * k, y - h * 0.94, 14 * k, h * 0.88);
+        c.fillStyle = '#6d4525';
+        c.fillRect(x - 5.4 * k, y - h * 0.92, 10.8 * k, h * 0.84);
+        c.fillStyle = INK;
+        c.beginPath();
+        c.arc(x, y - h * 0.5, 8.6 * k, 0, 7);
+        c.fill();
+        c.fillStyle = '#d3a267';
+        c.beginPath();
+        c.arc(x, y - h * 0.5, 6.8 * k, 0, 7);
+        c.fill();
+        c.strokeStyle = 'rgba(94,54,28,.8)';
+        c.lineWidth = 1;
+        c.beginPath();
+        c.arc(x, y - h * 0.5, 3.6 * k, 0, 7);
+        c.stroke();
+        c.fillStyle = '#f0d9a8';
+        for (const q of [0.8, 0.2]) {
+          c.beginPath();
+          c.arc(x, y - h * q, 1.7 * k, 0, 7);
+          c.fill();
+        }
+      }
     },
     weather(c) {
       const L = air(this.place.realm),
@@ -1357,6 +1391,7 @@
         c.clip();
       } // half under the ground: nothing shows below it
       this.anger(c, f);
+      VW.behind(this, c, f);
       f.film.roll += fall;
       f.film.draw(
         c,
@@ -1370,6 +1405,7 @@
       if (deep) c.restore();
       TR.feet(this, c, f);
       this.marks(c, f);
+      VW.front(this, c, f);
     },
     /* most bosses hit harder with every second. It shows: red light behind them and on the ground, swelling with each beat, and sparks that fly off */
     anger(c, f) {
@@ -1418,13 +1454,7 @@
       const u = f.u;
       if (this.mode === 'fight' && u && !u.dead) {
         TR.marks(this, c, f);
-        if (u.pledge > this.tau || u.toughTill > this.tau) {
-          c.strokeStyle = 'rgba(255,226,160,.9)';
-          c.lineWidth = 2.4;
-          c.beginPath();
-          c.ellipse(f.x, f.y - 2, 26 + S(this.now * 9) * 2, 9, 0, 0, 7);
-          c.stroke();
-        }
+        if (u.pledge > this.tau || u.toughTill > this.tau) VW.shell(this, c, f);
         if (u.burn) this.fire(c, f.x + S(this.now * 3 + f.seed) * 6, f.y - 26 * f.s, 9 * f.s, f.seed);
         if (u.slowTill > this.tau) {
           c.fillStyle = 'rgba(190,232,244,.9)';
@@ -1433,24 +1463,7 @@
             c.fillRect(f.x + Math.cos(a) * 15, f.y - 12 - i * 14 + S(a) * 4, 3, 3);
           }
         }
-        if (u.netTill > this.tau) {
-          c.strokeStyle = 'rgba(232,224,200,.85)';
-          c.lineWidth = 1.2;
-          c.beginPath();
-          for (let i = -2; i <= 2; i++) {
-            c.moveTo(f.x + i * 9 - 12, f.y - 60);
-            c.lineTo(f.x + i * 9 + 12, f.y);
-            c.moveTo(f.x + i * 9 + 12, f.y - 60);
-            c.lineTo(f.x + i * 9 - 12, f.y);
-          }
-          c.stroke();
-        }
-        if (u.hasteTill > this.tau && !u.side) {
-          c.fillStyle = 'rgba(255,190,120,.85)';
-          const a = (this.now * 3 + f.seed) % 1;
-          c.fillRect(f.x - 14, f.y - 20 - a * 40, 2, 8);
-          c.fillRect(f.x + 12, f.y - 8 - ((a + 0.5) % 1) * 40, 2, 8);
-        }
+        if (u.hasteTill > this.tau && !u.side) VW.haste(this, c, f);
         if (u.mend?.length) {
           c.fillStyle = 'rgba(255,236,206,.8)';
           for (let i = 0; i < 2; i++) {
@@ -1702,21 +1715,14 @@
         const big = q.kind === 'price',
           L = big ? 30 : 20;
         c.rotate(a);
-        if (big) {
-          c.fillStyle = 'rgba(232,163,61,.4)';
-          c.beginPath();
-          c.moveTo(6, 0);
-          c.lineTo(-60, -5);
-          c.lineTo(-60, 5);
-          c.fill();
-        }
+        if (big) VW.trail(c);
         c.strokeStyle = INK;
         c.lineWidth = big ? 5 : 3.6;
         c.beginPath();
         c.moveTo(-L, 0);
         c.lineTo(0, 0);
         c.stroke();
-        c.strokeStyle = big ? '#fff0c4' : '#d8c69c';
+        c.strokeStyle = big ? '#eefbff' : '#d8c69c';
         c.lineWidth = big ? 2.4 : 1.6;
         c.stroke();
         c.fillStyle = INK;
@@ -1731,30 +1737,16 @@
       c.restore();
     },
     effects(c, low) {
-      const T = [
-        'glory',
-        'burst',
-        'spark',
-        'slash',
-        'ring',
-        'net',
-        'crack',
-        'arc',
-        'lance',
-        'gust',
-        'thread',
-        'mend',
-        'rune',
-        ...TR.LOW,
-      ];
+      const T = ['glory', 'spark', 'slash', 'ring', 'crack', 'arc', 'lance', 'gust', 'mend', ...TR.LOW, ...VW.LOW];
       // words go on top of the numbers
-      const list = low ? this.fx : this.fx.slice().sort((a, b) => (a.kind === 'say') - (b.kind === 'say'));
+      const list = low ? this.fx : this.fx.slice().sort((a, b) => (a.kind === 'say') - (b.kind === 'say')),
+        said = [];
       for (const q of list) {
         const k = q.t / q.life,
           out = 1 - k;
         if (q.t < 0 || T.includes(q.kind) !== low) continue;
         c.save();
-        if (TR.effect(this, c, q, k, out)) {
+        if (TR.effect(this, c, q, k, out) || VW.effect(this, c, q, k, out)) {
           c.restore();
           continue;
         }
@@ -1796,24 +1788,6 @@
             c.lineTo(Math.cos(at - wide) * far, S(at - wide) * far);
             c.lineTo(Math.cos(at + wide) * far, S(at + wide) * far);
           }
-          c.fill();
-        } else if (q.kind === 'burst') {
-          c.globalAlpha = out * 0.75;
-          c.fillStyle = q.col;
-          c.translate(q.x, q.y);
-          c.beginPath();
-          const n = 18,
-            R = q.r * (0.4 + 0.75 * Math.sqrt(k));
-          for (let i = 0; i < n * 2; i++) {
-            const a = (i / n) * Math.PI + 0.2,
-              r = i % 2 ? R : R * 0.45;
-            c.lineTo(Math.cos(a) * r, S(a) * r * 0.9);
-          }
-          c.fill();
-          c.globalAlpha = out * 0.9;
-          c.fillStyle = '#fff0cf';
-          c.beginPath();
-          c.arc(0, 0, R * 0.3 * out, 0, 7);
           c.fill();
         } else if (q.kind === 'spark') {
           c.translate(q.x, q.y);
@@ -1894,38 +1868,6 @@
             c.arc(x, y, r * 0.38, 0, 7);
             c.fill();
           }
-        } else if (q.kind === 'net') {
-          const p = clamp(q.t / 0.25, 0, 1);
-          c.globalAlpha = q.t > 1.8 ? (2.2 - q.t) / 0.4 : 0.9;
-          c.translate(q.x, q.y - (1 - p) * 90 - 6);
-          c.scale(0.4 + p * 0.6, (0.4 + p * 0.6) * 0.5);
-          c.strokeStyle = INK;
-          for (const [w, col] of [
-            [4.4, INK],
-            [2, '#e6dcc4'],
-          ]) {
-            c.lineWidth = w;
-            c.strokeStyle = col;
-            c.beginPath();
-            for (let i = -4; i <= 4; i++) {
-              const h = Math.sqrt(1 - (i / 4.6) ** 2) * 58;
-              c.moveTo(i * 13, -h);
-              c.lineTo(i * 13, h);
-              c.moveTo(-h, i * 13);
-              c.lineTo(h, i * 13);
-            }
-            c.stroke();
-            c.beginPath();
-            c.arc(0, 0, 58, 0, 7);
-            c.stroke();
-          }
-          c.fillStyle = '#7b8584';
-          for (let i = 0; i < 12; i++) {
-            const a = (i / 12) * 6.283;
-            c.beginPath();
-            c.arc(Math.cos(a) * 58, S(a) * 58, 4.6, 0, 7);
-            c.fill();
-          }
         } else if (q.kind === 'crack') {
           c.globalAlpha = out;
           c.translate(q.x, q.y);
@@ -2002,30 +1944,6 @@
             c.quadraticCurveTo(x - 7, y + 36, x + o, y + 84);
           }
           c.stroke();
-        } else if (q.kind === 'rune') {
-          c.globalAlpha = out;
-          c.strokeStyle = q.col;
-          c.lineWidth = 3;
-          c.beginPath();
-          c.moveTo(q.x - 5, q.y + 12);
-          c.lineTo(q.x - 5, q.y - 12);
-          c.lineTo(q.x + 6, q.y - 5);
-          c.lineTo(q.x - 5, q.y + 1);
-          c.lineTo(q.x + 7, q.y + 12);
-          c.stroke();
-        } else if (q.kind === 'thread') {
-          const [ax, ay] = this.chest(q.a),
-            [bx, by] = this.chest(q.b);
-          c.globalAlpha = S(k * Math.PI);
-          c.strokeStyle = '#bfe3ee';
-          c.lineWidth = 4;
-          c.beginPath();
-          c.moveTo(bx, by);
-          c.bezierCurveTo(lerp(bx, ax, 0.3), by - 40, lerp(bx, ax, 0.7), ay - 50, ax, ay);
-          c.stroke();
-          c.strokeStyle = '#ffffff';
-          c.lineWidth = 1.4;
-          c.stroke();
         } else if (q.kind === 'flake') {
           const x = q.x + q.vx * q.t,
             y = q.y + q.vy * q.t + (q.dust ? 260 : 40) * q.t * q.t;
@@ -2099,14 +2017,23 @@
           c.fillText(q.text, q.x, y);
         } else if (q.kind === 'say') {
           const f = q.f,
-            y = LF.foes[f.id]?.giant ? V.hud + 48 : Math.max(V.hud + 20, this.headY(f) - (f.boss ? 32 : 18)),
             a = Math.min(1, q.t * 9, (q.life - q.t) * 5);
           c.globalAlpha = Math.max(0, a);
           c.font = `700 ${q.own ? 14 : 13}px Grenze, Georgia, serif`;
           const w = c.measureText(q.text).width + 18,
             x = clamp(f.x - w / 2, 5, W - w - 5),
+            at = LF.foes[f.id]?.giant ? V.hud + 48 : Math.max(V.hud + 20, this.headY(f) - (f.boss ? 32 : 18)),
             light = pale(q.col),
             pop = 1 + (1 - Math.min(1, q.t * 7)) * 0.3;
+          // when two speak at once, the second one's words go above the first one's
+          if (q.over === undefined) {
+            const taken = y => said.some(o => Math.abs(o.y - y) < 23 && o.x < x + w && x < o.x + o.w);
+            q.over = 0;
+            while (q.over < 96 && taken(at - q.over)) q.over += 12;
+            if (at - q.over < V.hud + 14) q.over = 0;
+          }
+          const y = at - q.over;
+          said.push({ x, y, w });
           c.translate(x + w / 2, y);
           c.scale(pop, pop);
           c.fillStyle = q.col;
