@@ -19,7 +19,8 @@
   const ARC = { barrel: 58, broth: 24, yrsa: 6, price: 6 }; // how high things fly on their way. Everything else: 16
   const TRIPS = new Set(['ride', 'carry', 'stride', 'dive', 'sit']); // ways of moving that only bosses' tricks know: view/tricks.js
   const SNOW = 54,
-    DEG = Math.PI / 180;
+    DEG = Math.PI / 180,
+    rise = q => 24 * (1 - (1 - Math.min(1, q.t / q.life)) ** 2); // how far a number has gone up by now
 
   const img = {},
     waiting = {};
@@ -425,7 +426,7 @@
             m.rise = null;
             f.face = inward(X);
           }
-          if (mode === 'lost' && !f.side) f.alpha = Math.max(0.35, 1 - part * 0.7);
+          if (mode === 'lost' && !f.side) f.alpha = Math.max(0.6, 1 - part * 0.5);
           f.hp += (clamp(u.hp / u.max, 0, 1) - f.hp) * Math.min(1, dt * 18);
           f.lag += (f.hp - f.lag) * Math.min(1, dt * 3.5);
         }
@@ -446,6 +447,11 @@
       }
       for (const q of this.fx) q.t += dt;
       this.fx = this.fx.filter(q => q.t < q.life);
+      if (mode === 'won' || mode === 'lost')
+        for (const q of this.shots) {
+          q.t0 -= dt * 2.5;
+          q.t1 -= dt * 2.5;
+        } // the fight's clock has stopped, what is in the air still lands
       this.shots = this.shots.filter(q => tau < q.t1 && mode !== 'march' && mode !== 'place');
       if (this.warn && (tau > this.warn.until + 1 || mode === 'march' || mode === 'place')) this.warn = null;
       this.shakeT = Math.max(0, this.shakeT - dt);
@@ -485,15 +491,43 @@
         q = f.film?.at('chest', K) || [0, -180 * K];
       return [f.x + q[0], f.y - f.lift + q[1] - (h - 52) * K * 2.2];
     },
-    /* where a damage number starts. A boss is hit so often that the numbers would hide the face, so they rise beside it, left and right in turn */
-    numAt(f, x, y) {
+    /* a number jumps out beside whoever has been hit or helped, a little further away for as long as another number is still being read there */
+    num(f, x, y, life, o) {
+      const text = (o.heal ? '+' : '') + LF.short(o.n),
+        w = text.length * (o.big ? 6.6 : o.dot ? 3.3 : 4.1),
+        h = o.big ? 22 : 15;
+      let best,
+        least = 1e9;
+      for (let i = 0; i < 12 && least; i++) {
+        const at = o.heal ? [x + (Math.random() - 0.5) * 16 * i, y - i * 7] : this.numAt(f, x, y, i);
+        let over = 0;
+        for (const q of this.fx) {
+          if (q.kind !== 'num' || q.t > 0.6) continue;
+          const dx = w + q.w - Math.abs(q.x - at[0]),
+            dy = (h + q.h) / 2 - Math.abs(q.y - rise(q) - at[1]);
+          if (dx > 0 && dy > 0) over += dx * dy;
+        }
+        if (over < least) {
+          least = over;
+          best = at;
+        }
+      }
+      this.add('num', ...best, life, { ...o, text, w, h });
+    },
+    /* where a number starts. A boss is hit so often that the numbers would hide the face, so they rise beside it, left and right in turn. more: how many places were taken already */
+    numAt(f, x, y, more) {
       const K = f.boss && f.film && this.frameSize(f),
-        h = K && f.film.at('head', K);
-      if (!h) return [x + (Math.random() - 0.5) * (f.boss ? 74 : 20) * f.k, y - 22 - Math.random() * (f.boss ? 30 : 6)];
-      const tall = -f.film.top(K),
-        off = LF.foes[f.id]?.giant ? 64 + Math.random() * 40 : tall * (0.26 + Math.random() * 0.16);
+        h = K && f.film.at('head', K),
+        far = Math.min(2, 1 + more * 0.25);
+      if (!h)
+        return [
+          x + (Math.random() - 0.5) * (f.boss ? 74 : 20) * f.k * far,
+          y - 22 - Math.random() * (f.boss ? 30 : 6 + more * 4),
+        ];
+      const tall = Math.max(150, -f.film.top(K)),
+        off = LF.foes[f.id]?.giant ? 64 + Math.random() * 40 * far : tall * (0.26 + Math.random() * 0.16 * far);
       this.numSide = -(this.numSide || 1);
-      return [f.x + h[0] + this.numSide * off, f.y - f.lift + h[1] + 14 + Math.random() * tall * 0.16];
+      return [f.x + h[0] + this.numSide * off, f.y - f.lift + h[1] + 14 + Math.random() * tall * 0.16 * far];
     },
     /* where a throw or a shot leaves the figure */
     hand(f) {
@@ -505,6 +539,31 @@
     },
     add(kind, x, y, life, o) {
       if (this.fx.length < 90) this.fx.push(Object.assign({ kind, x, y, life, t: 0 }, o));
+    },
+    /* silver jumps out of whoever has fallen, and flies up to the purse. px, py: where the purse is, in css pixels */
+    loot(px, py) {
+      if (this.calm) return;
+      const [X, Y] = this.toScene(px, py),
+        fallen = [...this.figs.values()].filter(f => f.side && f.u?.dead),
+        each = clamp(Math.round(13 / (fallen.length || 1)), 2, 6);
+      for (const f of fallen)
+        for (let i = 0; i < each; i++) {
+          const a = Math.random() * 6.283,
+            far = 12 + Math.random() * 20;
+          this.fx.push({
+            kind: 'silver',
+            t: -Math.random() * 0.14,
+            life: 0.7 + Math.random() * 0.16,
+            x: f.x,
+            y: f.y - 16,
+            x1: f.x + Math.cos(a) * far,
+            y1: f.y + S(a) * far * 0.35,
+            X,
+            Y,
+            r: 6 + Math.random() * 2,
+            a,
+          });
+        }
     },
     /* turn what happened in the fight into sparks, numbers and sounds */
     drain() {
@@ -536,14 +595,14 @@
                 a: Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.7,
               });
           }
-          this.add('num', ...this.numAt(f, x, y), 0.8, { n: e.n, foe: f.side, big: e.big, dot: e.dot });
+          this.num(f, x, y, 0.8, { n: e.n, foe: f.side, big: e.big, dot: e.dot });
           if (e.big) this.shakeT = Math.max(this.shakeT, 0.22);
           if (!e.dot) snd(e.big ? 'crit' : f.side ? 'hit' : 'hurt', f.x);
         } else if (e.k === 'heal') {
           const f = this.fig(e.v);
           if (f && !e.quiet && e.n > f.u.max * 0.025) {
             const [x, y] = this.chest(f, 80);
-            this.add('num', x, y, 0.9, { n: e.n, heal: true });
+            this.num(f, x, y, 0.9, { n: e.n, heal: true });
             this.add('mend', f.x, f.y, 0.7, {});
           }
         } else if (e.k === 'shot') {
@@ -1877,8 +1936,33 @@
           c.lineTo(q.r, 0);
           c.lineTo(0, q.r * 0.5);
           c.fill();
+        } else if (q.kind === 'silver') {
+          // a hop out of the snow, and then in a curve up to the purse
+          const hop = clamp(q.t / 0.26, 0, 1),
+            fly = clamp((q.t - 0.28) / (q.life - 0.28), 0, 1) ** 1.7,
+            one = 1 - fly,
+            bx = lerp(q.x1, q.X, 0.2),
+            by = lerp(q.y1, q.Y, 0.8),
+            x = fly ? one * one * q.x1 + 2 * one * fly * bx + fly * fly * q.X : lerp(q.x, q.x1, hop),
+            y = fly
+              ? one * one * q.y1 + 2 * one * fly * by + fly * fly * q.Y
+              : lerp(q.y, q.y1, hop) - S(hop * Math.PI) * 26,
+            r = q.r * (1 - 0.3 * fly),
+            turn = 0.25 + 0.75 * Math.abs(Math.cos(q.t * 10 + q.a));
+          c.translate(x, y);
+          for (const [col, w, h, s] of [
+            [INK, r * turn + 1.4, r + 1.4, 0],
+            ['#eef5f7', r * turn, r, 0],
+            ['#8da2ad', r * turn * 0.72, r * 0.72, 0],
+            ['#d3e0e5', r * turn * 0.52, r * 0.52, 0.5],
+          ]) {
+            c.fillStyle = col;
+            c.beginPath();
+            c.ellipse(s, s, w, h, 0, 0, 7);
+            c.fill();
+          }
         } else if (q.kind === 'num') {
-          const y = q.y - 24 * (1 - (1 - k) ** 2);
+          const y = q.y - rise(q);
           c.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1;
           const z =
             (q.big ? 27 : q.heal ? 18 : q.dot ? 13 : 16) * (q.t < 0.1 ? 0.7 + q.t * 4 : 1.1 - Math.min(0.1, q.t - 0.1));
@@ -1887,10 +1971,9 @@
           c.lineJoin = 'round';
           c.lineWidth = q.big ? 5 : 3.8;
           c.strokeStyle = q.heal ? '#14463c' : '#2a1430';
-          const s = (q.heal ? '+' : '') + LF.short(q.n);
-          c.strokeText(s, q.x, y);
+          c.strokeText(q.text, q.x, y);
           c.fillStyle = q.heal ? '#c8ffdc' : q.foe ? (q.big ? '#ffd257' : '#fff8ea') : '#ffb09a';
-          c.fillText(s, q.x, y);
+          c.fillText(q.text, q.x, y);
         } else if (q.kind === 'say') {
           const f = q.f,
             y = LF.foes[f.id]?.giant ? V.hud + 48 : Math.max(V.hud + 20, this.headY(f) - (f.boss ? 32 : 18)),

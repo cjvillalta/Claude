@@ -354,6 +354,22 @@
           LF.audio.play('place');
           LF.services.track('arrange_for_me', { stage: S.stage });
           LF.app.replaced();
+          const sea = G.missed(S),
+            one = H[sea[0]];
+          if (sea.length > 1)
+            this.kraka(
+              LF.fill(T.missed.more, {
+                heroes: sea
+                  .map(id => H[id].short)
+                  .join(', ')
+                  .replace(/, (?!.*, )/, ' and '),
+              }),
+              { now: true },
+            );
+          else if (one)
+            this.kraka(LF.fill(T.missed.one, { hero: one.short, she: one.she.toLowerCase(), obj: one.obj }), {
+              now: true,
+            });
         };
     },
     bench() {

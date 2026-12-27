@@ -165,7 +165,7 @@ Object.assign(LF.foes, {
     every: 1.6,
     reach: 1,
     walk: 0.4,
-    size: 0.9,
+    size: 1.2,
     trick: { kind: 'sit', first: 5, every: 8, power: 3, seconds: 5, says: 'It sits down on somebody' },
   },
   hati: {

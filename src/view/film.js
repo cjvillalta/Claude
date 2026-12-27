@@ -10,6 +10,7 @@
     D = Math.PI / 180;
   const PX = 0.425; // scene units for one film pixel at the near edge of the board
   const WALK = ['walk1', 'walk2', 'walk3', 'walk4', 'walk5', 'walk6'];
+  const ROUND = ['turn1', 'turn2', 'turn3']; // a hero between `up` and `down`, a step each
   /* which way a frame leans on the screen when it is not mirrored, and how steep its blow runs (degrees above level, facing right) */
   const LEAN = { up: { side: 1, rise: 47 }, down: { side: 1, rise: -72 }, foe: { side: -1, rise: -65 } };
 
@@ -44,7 +45,7 @@
       const v = this.data[view] || this.data.up || this.data.down;
       return v[name] || v[ELSE[name]] || v.idle1 || v.front1 || Object.values(v)[0];
     }
-    /* turn to another view or side: a quick turn on the spot, like a paper figure. Whoever has no walking pictures is too big to turn */
+    /* turn to another view or side, on the spot. Heroes go through pictures of themselves halfway round. Everyone else narrows a little and changes in the middle. Whoever has no walking pictures is too big to turn */
     face(view, dir) {
       if (this.rooted) {
         this.view = 'down';
@@ -58,6 +59,9 @@
       if (this.shown) {
         this.old = { view: this.view, flip: this.flip, a: this.a };
         this.turn = 1;
+        this.steps =
+          view === this.view || !this.has('up', 'turn1') ? [] : ROUND.map(n => [n, view === 'down' ? this.flip : flip]);
+        if (view === 'up') this.steps.reverse();
       }
       this.view = view;
       this.flip = flip;
@@ -151,7 +155,8 @@
       this.roll += this.flip * way.side * d * 0.3 * k * D;
     }
     step(dt) {
-      if (this.turn > 0 && (this.turn = Math.max(0, this.turn - dt * 7)) <= 0.5) this.old = null;
+      if (this.turn > 0 && (this.turn = Math.max(0, this.turn - dt * (this.steps.length ? 5 : 8))) <= 0.5)
+        this.old = null; // fifteen pictures a second
       this.shown = true;
     }
     /* a named place on the figure (L, R, tip, head, chest), in scene units from the ground point */
@@ -172,10 +177,12 @@
       return (p?.head && (p.L || p.R) ? p.head[1] : q[5]) * K;
     }
     draw(c, x, y, K, alpha, flash) {
-      const o = this.turn > 0.5 ? this.old : null,
+      const n = this.turn > 0 ? this.steps.length : 0,
+        step = n ? this.steps[Math.min(n - 1, Math.floor((1 - this.turn) * n))] : null,
+        o = step ? { view: 'up', a: step[0], flip: step[1] } : this.turn > 0.5 ? this.old : null,
         view = o ? o.view : this.view,
         flip = o ? o.flip : this.flip,
-        w = this.turn > 0 ? Math.max(0.12, Math.abs(1 - 2 * (1 - this.turn))) : 1,
+        w = this.turn > 0 && !step ? 0.72 + 0.28 * Math.abs(1 - 2 * (1 - this.turn)) : 1,
         k = this.data.k || 1;
       const put = (name, a) => {
         const q = this.frame(name, view);

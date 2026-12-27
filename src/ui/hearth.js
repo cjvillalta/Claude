@@ -15,7 +15,8 @@
       [672, 206],
     ],
     LAMP = { x: 424, step: 46, y: 186 },
-    FROM = 150;
+    FROM = 150,
+    TALL = { x: 335, y: 14, w: 500, h: 1083 }; // which part of the hall the upright painting shows (assets/scenes/vaka.webp)
   const HUE = { sworn: '#d9974a', storied: '#3fa8e6', godbound: '#ffc02e' },
     dyed = {};
   let hall = null;
@@ -154,6 +155,33 @@
         x.fill();
       }
       x.globalAlpha = 1;
+    },
+    /* the living parts of the upright hall in the story scenes: the lamps over the door, the low fire and its sparks. The painting itself lies under it as `cover` at 50% 30%. Returns whether the flames had loaded */
+    vaka(c, w, h, t) {
+      const k = Math.max(w / TALL.w, h / TALL.h),
+        ox = w / 2 - 585 * k,
+        oy = (h - TALL.h * k) * 0.3 - TALL.y * k,
+        fire = LF.app.S.fire,
+        grown = clamp((fire - 1) / 13, 0, 1);
+      c.clearRect(0, 0, w, h);
+      this.lamps(c, ox, oy, k, t);
+      this.longfire(c, ox, oy, k, t, 0.08 + 0.6 * grown, Math.min(6, 2 + Math.floor(fire / 2)));
+      c.fillStyle = '#ffd48a';
+      for (let i = 0; i < 18; i++) {
+        const a = (t * (0.13 + (i % 4) * 0.04) + i * 0.37) % 1;
+        c.globalAlpha = (1 - a) * 0.9;
+        c.beginPath();
+        c.arc(
+          ox + (585 + (((i * 0.61) % 1) - 0.5) * 200 + S(t * 1.5 + i * 2) * 12) * k,
+          oy + (650 - a * 420) * k,
+          1.4 * k + 0.3,
+          0,
+          7,
+        );
+        c.fill();
+      }
+      c.globalAlpha = 1;
+      return !!LF.place.fires;
     },
     /* the same hall behind a burning feather, on the whole screen */
     drawHall(c, w, h, t, pow, key) {

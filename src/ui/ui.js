@@ -162,12 +162,29 @@
     refresh() {
       const S = LF.app.S,
         A = LF.app,
-        n = S.stage,
+        n = this.down ? this.down.n : S.stage, // beaten, they are still where they were beaten
         C = LF.cairn(n);
-      $('#silver').textContent = short(S.silver);
+      $('#silver').textContent = short(this.shown ?? S.silver);
       $('#embers').textContent = short(S.embers);
       $('#place').textContent = A.atGate ? LF.home.giant.name : C.place.name;
-      $('#cairn').textContent = A.atGate ? 'ninety seconds' : `${C.hall.marker} ${cairnIn(n)} of 50`;
+      /* on a narrow phone a long name and a full purse meet in the middle: then the line says 'clearing 40' and leaves out 'of 50', or it says only '40' */
+      const at = cairnIn(n),
+        ways = A.atGate ? ['ninety seconds', ''] : [`${C.hall.marker} ${at} of 50`, `${C.hall.marker} ${at}`, at],
+        seen = [
+          ways[0],
+          $('#place').textContent,
+          $('#silver').textContent,
+          $('#embers').textContent,
+          innerWidth,
+        ].join();
+      if (seen !== this.seen) {
+        this.seen = seen;
+        const end = $('.purse').getBoundingClientRect().left - 5;
+        for (const w of ways) {
+          $('#cairn').textContent = w;
+          if ($('#cairn').getBoundingClientRect().right <= end) break;
+        }
+      }
       $('#hud').classList.toggle('gate', !!A.atGate);
       $('#leave').hidden = !A.atGate;
       [...$('#road').children].forEach((i, k) => {
@@ -178,14 +195,18 @@
       this.tabs();
       for (const b of document.querySelectorAll('#tabs [data-tab]'))
         b.querySelector('em').hidden = b.dataset.tab === this.tab || !TABS[b.dataset.tab].mark(S);
-      $('#retry').hidden = !(S.wall && S.stage !== S.wall && !A.placing && !A.atGate);
-      $('#line').classList.toggle('tight', !$('#retry').hidden);
-      if (S.wall) $('#retry').textContent = LF.cairn(S.wall).boss ? 'Boss' : `Try ${cairnIn(S.wall)}`;
+      const back = S.wall && S.stage !== S.wall && !A.placing && !A.atGate && !this.down;
+      $('#retry').hidden = !back;
+      $('#line').classList.toggle('tight', !!back);
+      if (back) {
+        $('#retry').textContent = `Try ${cairnIn(S.wall)} again`;
+        this.watch(S);
+      }
       $('#arrange').hidden = A.placing || !!A.atGate;
       $('#hud').classList.toggle('placing', A.placing);
       $('#speed').textContent = A.speed() + '×';
       $('#speed').hidden = A.placing || S.best < E.doubleFrom - 1;
-      $('#acts').classList.toggle('call', S.tries > 1 && !A.placing);
+      $('#acts').classList.toggle('call', S.tries > 1 && !A.placing && !$('#retry').classList.contains('ready'));
       const left = G.hourLeft(S);
       $('#hour').hidden = !left;
       if (left) $('#hour').textContent = `Wolf’s Hour, ${Math.ceil(left / 60e3)} min`;
@@ -237,6 +258,44 @@
               break;
             }
     },
+    /* what a win brought is said under the purse, and the purse counts up while the silver comes in. Spent silver is gone at once */
+    gain(n) {
+      const p = $('.purse span');
+      p.querySelector('em')?.remove();
+      if (n < 1) return;
+      const em = el(`<em>+${short(n)}</em>`);
+      em.onanimationend = () => em.remove();
+      p.append(em);
+      this.late = LF.scene.calm ? 0 : 0.5;
+    },
+    count(S, dt) {
+      const was = this.shown ?? S.silver,
+        more = S.silver - was;
+      this.late = Math.max(0, (this.late || 0) - dt);
+      this.shown = more < 1 ? S.silver : this.late ? was : was + Math.max(1, more * Math.min(1, dt * 7));
+      const word = short(this.shown);
+      if (word !== this.purse) $('#silver').textContent = this.purse = word;
+    },
+    /* a hand that shows how somebody is carried from the bench to the board. It goes as soon as the player's own hand does it */
+    finger(on) {
+      const f = $('#finger'),
+        t = on && $('#strip .token');
+      if (!t || (f.hidden && this.fingerIn > 0)) {
+        f.hidden = true;
+        return;
+      }
+      const b = $('#stage').getBoundingClientRect(),
+        q = t.getBoundingClientRect(),
+        R = LF.road,
+        [x, y] = LF.scene.toScreen(R.xAt(0, 2.4), R.yAt(2.4)),
+        go = `${Math.round(x - (q.x - b.x + q.width / 2))}px ${Math.round(y - (q.y - b.y + q.height / 2))}px`;
+      f.style.left = q.x - b.x + q.width / 2 + 'px';
+      f.style.top = q.y - b.y + q.height / 2 + 'px';
+      f.style.setProperty('--go', go);
+      if (!f.hidden) return;
+      f.innerHTML = `<i style="${t.getAttribute('style')};background-image:url(${face(t.dataset.id)})"></i>${ico('hand')}`;
+      f.hidden = false;
+    },
     /* every frame */
     frame(t, dt) {
       const A = LF.app,
@@ -278,6 +337,11 @@
         box.querySelector('u').style.transform = `scaleX(${Math.max(0, 1 - A.tau / b.limit)})`;
       }
       this.drawHearth(t, dt);
+      this.count(A.S, dt);
+      // the very first piece: after a while of nothing, a hand shows the way
+      const first = A.placing && !A.S.tally.clears && !Object.keys(A.S.board).length && !LF.tale.on;
+      this.fingerIn = first && !A.picked && !LF.scene.drag ? (this.fingerIn ?? 2.2) - dt : 2.2;
+      if (first || !$('#finger').hidden) this.finger(first && this.fingerIn <= 0);
       if ((this.clock = (this.clock || 0) + dt) > 0.2) {
         this.clock = 0;
         this.refresh();

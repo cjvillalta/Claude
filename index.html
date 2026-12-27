@@ -42,6 +42,7 @@
   <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M3.500 7l17 10M20.500 7l-17 10M9 3.500 12 6l3-2.500M9 20.500 12 18l3 2.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-soup" viewBox="0 0 24 24"><path d="M2 11h20c0 5-3 8-6 9H8c-3-1-6-4-6-9Z" fill="currentColor"/><path d="M8 8c-1.500-2 1.500-3 0-5M12.500 8c-1.500-2 1.500-3 0-5M17 8c-1.500-2 1.500-3 0-5" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M7.500 7 12 2.500 16.500 7M6 11H4v10h16V11h-2" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8.3 1.8c-1.200 0-2.100.9-2.100 2.100v8.700l-1.300-1.200c-.9-.8-2.200-.8-3 .1-.7.8-.7 2 .1 2.800l5.300 5.900c1.200 1.300 2.700 2 4.500 2h2.700c3.700 0 6.100-2.600 6.100-6.200V11.300c0-1-.8-1.800-1.800-1.800-.4 0-.8.1-1.100.4-.2-.9-.9-1.500-1.800-1.500-.5 0-1 .2-1.300.6-.3-.7-.9-1.200-1.700-1.200-.4 0-.8.1-1.100.4V3.900c0-1.200-.9-2.100-2.100-2.100Z" fill="#fff3dc" stroke="#2a1430" stroke-width="1.300" stroke-linejoin="round"/><path d="M12.600 10.200v2.600M15.700 11v2.200M18.700 12v1.600" stroke="#2a1430" stroke-width="1.100" stroke-linecap="round"/></symbol>
   <symbol id="i-look" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></symbol>
 </defs></svg>
 <div id="app">
@@ -57,7 +58,9 @@
   <div id="note" aria-live="polite"></div>
   <div id="title" aria-live="polite"></div>
   <div id="cut" aria-hidden="true"></div>
-  <div id="line"><div id="bonds" aria-label="Bonds"></div><div id="acts"><button id="retry" class="chip hot" hidden>Try again</button><button id="leave" class="chip" hidden>Back to the road</button><button id="speed" class="chip" aria-label="Fight speed" hidden>1×</button><button id="arrange" class="chip"><svg><use href="#i-board"/></svg>Arrange</button></div></div>
+  <div id="line"><div id="bonds" aria-label="Bonds"></div><div id="acts"><button id="retry" class="chip" hidden>Try again</button><button id="leave" class="chip" hidden>Back to the road</button><button id="speed" class="chip" aria-label="Fight speed" hidden>1×</button><button id="arrange" class="chip"><svg><use href="#i-board"/></svg><span>Arrange</span></button></div></div>
+  <div id="wall" aria-live="polite" hidden></div>
+  <div id="finger" aria-hidden="true" hidden></div>
   <div id="dock">
     <div id="drawer" hidden><button id="shut" aria-label="Close"></button><main id="panel"></main></div>
     <div id="strip"></div>
@@ -72,7 +75,7 @@
 <script src="src/platform/save.js"></script><script src="src/platform/services.js"></script><script src="src/platform/audio.js"></script><script src="src/platform/music.js"></script>
 <script src="src/view/sums.js"></script><script src="src/view/film.js"></script><script src="src/view/looks.js"></script><script src="src/view/road.js"></script><script src="src/view/place.js"></script><script src="src/view/tricks.js"></script><script src="src/view/scene.js"></script><script src="src/view/sail.js"></script>
 <script src="src/ui/ui.js"></script><script src="src/ui/panels.js"></script><script src="src/ui/sheets.js"></script><script src="src/ui/hearth.js"></script><script src="src/ui/home.js"></script><script src="src/ui/cub.js"></script><script src="src/ui/forge.js"></script>
-<script src="src/ui/gate.js"></script><script src="src/ui/stall.js"></script><script src="src/ui/book.js"></script>
+<script src="src/ui/wall.js"></script><script src="src/ui/gate.js"></script><script src="src/ui/stall.js"></script><script src="src/ui/book.js"></script>
 <script src="src/ui/burn.js"></script><script src="src/ui/tale.js"></script><script src="src/main.js"></script>
 <script src="src/dev/tester.js"></script>
 </body>

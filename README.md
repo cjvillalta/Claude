@@ -31,8 +31,8 @@ These open the game in Chrome by themselves. Pictures land in a folder called `l
 | Command | What it does |
 | --- | --- |
 | `node tools/dev/play.mjs 1 50` | A tireless player. It plays from one stage to another on a fast clock, shuffles the band, presses buttons at random, closes the game in the middle of things, and ends with a fault if the game made an error or forgot something |
-| `node tools/dev/dark.mjs` | The phone goes dark at every awkward moment, for a minute or for a night. No question and no pay may be lost |
-| `node tools/dev/film.mjs boss STAGE=50` | One sheet of pictures of a moment. The other films are places, map, trips, smoke, choices and giants |
+| `node tools/dev/dark.mjs` | The phone goes dark at every awkward moment, for a minute or for a night. No question and no pay may be lost, and nobody sails on without a tap |
+| `node tools/dev/film.mjs boss STAGE=50` | One sheet of pictures of a moment. The other films are places, map, trips, onward (a tap to the next level), newcomer (the first minutes at a human pace), ends (the last moment of a fight), smoke, choices and giants |
 | `node tools/dev/fights.mjs print before.json` | 2,400 fights without a screen. Do it before and after a change to the rules, and `fights.mjs differ` names the stages the change touched |
 | `npm run www`, then `node tools/dev/phone.mjs` | The phone version with a pretend phone behind it: back button, age check, second copy of the save |
 | `node tools/dev/speed.mjs start` | How long a first visit takes on a phone connection. `fight`, `parts` and `map` show what one picture spends its time on |

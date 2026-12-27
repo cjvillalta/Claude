@@ -66,7 +66,7 @@ const again = async (ms = 0) => {
   await page.waitForFunction(() => globalThis.LF?.app?.S);
   await wait(900);
 };
-const see = f => page.evaluate(f),
+const see = (f, q) => page.evaluate(f, q),
   asked = () => see(() => !!document.querySelector('#sheet [data-c]') && !document.querySelector('#sheet').hidden),
   told = () => see(() => !!document.querySelector('#sheet .kraka') && !document.querySelector('#sheet').hidden),
   purse = () => see(() => LF.app.S.silver),
@@ -179,6 +179,14 @@ await see(() => {
 });
 await wait(400);
 check('beaten: they fall back one', await see(() => LF.app.S.stage === 13 && LF.app.S.wall === 14));
+const card = () =>
+  see(() => !document.querySelector('#wall').hidden && !!document.querySelector('#wall b').textContent);
+check('and a card says how close it was', await card());
+check('the same again is not on offer', await see(() => document.querySelector('#wall [data-do="again"]').disabled));
+await see(() => {
+  for (let i = 0; i < 900 && LF.app.phase === 'lost'; i++) LF.app.advance(0.05);
+});
+check('left alone they go and earn', !(await card()) && (await see(() => LF.app.phase === 'march')));
 await see(() => {
   const A = LF.app;
   LF.sail.trip = () => (window.sailed = true);
@@ -189,9 +197,42 @@ await see(() => {
   }
 });
 check('and earn there until they are sent again', await see(() => LF.app.S.stage === 13 && !window.sailed));
+// the button turns red when that fight would be won, and not before
+const red = async more => {
+  await see(more => {
+    for (const id in LF.app.S.board) LF.app.S.heroes[id].lv += more;
+  }, more);
+  await wait(500);
+  return see(() => document.querySelector('#retry').classList.contains('ready'));
+};
+await see(() => {
+  const S = LF.app.S;
+  S.board = { ragna: [2, 2] };
+  S.auto = false;
+  S.fire = 1;
+  LF.game.seat(S);
+  for (const id in S.heroes) S.heroes[id].lv = 1;
+});
+const lacks = await see(() => {
+  const q = LF.game.lacks(LF.app.S);
+  for (;;) {
+    const n = q.next();
+    if (n.done) return n.value;
+  }
+});
+check('too few levels: the button stays dark', !(await red(lacks - 1)), lacks);
+check('enough levels: it turns red', await red(1));
 await page.tap('#retry');
 await wait(300);
 check('a tap sends them back', await see(() => LF.app.S.stage === 14));
+check(
+  'and they win, as promised',
+  await see(() => {
+    const A = LF.app;
+    for (let i = 0; i < 9000 && !['won', 'lost'].includes(A.phase); i++) A.advance(0.05);
+    return A.phase === 'won';
+  }),
+);
 await page.reload();
 await wait(1500);
 

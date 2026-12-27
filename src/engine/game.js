@@ -254,9 +254,8 @@
   const FIRST = Object.keys(PREFER); // the front line chooses first
   /* who should fight. Strength and bonds pick a shortlist, then the shortlist plays the next hard fight and the best one stands.
    It only decides who. Where they stand is the usual order, so there is always something left for the player to improve. */
-  G.suggest = S => {
-    const own = G.ashore(S),
-      n = Math.min(own.length, G.places(S));
+  G.suggest = (S, own = G.ashore(S)) => {
+    const n = Math.min(own.length, G.places(S));
     if (own.length <= n) return own;
     const M = Object.fromEntries(own.map(id => [id, G.might(S, id)])),
       list = [];
@@ -327,6 +326,12 @@
     }
     return board;
   };
+  /* who would be picked if they weren't out at sea */
+  G.missed = S => {
+    const sea = G.owned(S).filter(id => G.atSea(S, id)),
+      best = sea.length ? G.suggest(S, G.owned(S)) : [];
+    return sea.filter(id => best.includes(id));
+  };
   G.autoBoard = S => {
     if (S.auto) S.board = G.arrange(S);
     G.seat(S);
@@ -390,6 +395,33 @@
   });
 
   G.battle = S => new LF.Battle({ ours: G.muster(S), wave: LF.waveFor(S.stage) });
+  /* everything about the band that decides a fight, as one line. While it reads the same, the same fight ends the same way */
+  G.shape = S => JSON.stringify(G.muster(S));
+  /* the fight they were beaten in, fought once more in the head. more: with so many more levels for everybody on the board */
+  G.wouldWin = (S, more = 0) => {
+    const T = { ...S, stage: S.wall, heroes: { ...S.heroes } };
+    if (more) for (const id in S.board) T.heroes[id] = { ...S.heroes[id], lv: S.heroes[id].lv + more };
+    return G.battle(T).finish().win;
+  };
+  /* how many more levels each would turn that fight round. It takes about ten fights to find out, so it is done one at a time: every next() is one fight, and the last value is the answer. 0 when not even LOOK levels would do */
+  const LOOK = 64;
+  G.lacks = function* (S) {
+    let lose = 0,
+      win = 1;
+    while (!G.wouldWin(S, win)) {
+      yield;
+      if (win === LOOK) return 0;
+      lose = win;
+      win *= 2;
+    }
+    while (win - lose > 1) {
+      yield;
+      const m = (lose + win) >> 1;
+      if (G.wouldWin(S, m)) win = m;
+      else lose = m;
+    }
+    return win;
+  };
   /* book the result of a fight. returns what changed, for the screen and the saga */
   G.settleFight = (S, rep, away) => {
     const n = S.stage,

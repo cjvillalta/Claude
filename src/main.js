@@ -36,6 +36,7 @@
       this.S = G.upgrade(old);
       const S = this.S,
         fresh = !old;
+      if (fresh) new Image().src = 'assets/scenes/vaka.webp'; // the first thing anybody sees
       G.autoBoard(S);
       LF.saga.names(S);
       LF.tale.catchUp(S);
@@ -131,8 +132,9 @@
       S.seats = {};
       S.auto = false;
       this.arrange(true);
+      LF.sail.warm(1); // the first map, while the first scene is read
       LF.tale.play(LF.tale.due(S, 1, 'before'), () => {
-        U.title('Longfire', 'The gods are dead. Their promises aren’t.');
+        if (!LF.tale.named) U.title('Longfire', 'The gods are dead. Their promises aren’t.');
         setTimeout(() => {
           if (!Object.keys(this.S.board).length) for (const l of K.board.first_time) U.kraka(l);
         }, 1600);
@@ -171,6 +173,7 @@
     /* first: nothing came before. back: they lost and fell back. ashore: the boat has just put them on land, close to the board */
     enter(first, back, ashore) {
       this.atGate = null;
+      U.getUp();
       if (first) LF.sail.stop();
       const S = this.S;
       this.tales = back ? [] : LF.tale.due(S, S.stage, 'before');
@@ -327,9 +330,11 @@
         if (this.battle.over) this.finish();
       } else if (this.phase === 'won' || this.phase === 'lost') {
         this.part = Math.min(1, this.part + dt / (this.phase === 'won' ? 0.8 : 1.2));
-        if (this.part < 1 || this.atGate) return;
-        if (this.phase === 'lost') this.enter(false, true);
-        else this.sailOn(dt);
+        if (this.atGate) return;
+        if (this.phase === 'lost') {
+          // the card stays up until they choose, or for a while
+          if (!U.stands(dt / this.speed())) this.fallBack(true);
+        } else if (this.part === 1) this.sailOn(dt);
       }
     },
     /* after a win the boat takes them to the next stop. To ground nobody has won yet it goes only when the player says so; ground they know from before a Rekindling it passes by itself.
@@ -350,12 +355,10 @@
         this.enter(false);
         return;
       }
-      if (!LF.sail.ready(from)) {
-        // the map is still being fetched. They stand by their fire until it is there, but not for ever
+      if (!LF.sail.ready(from) && (this.mapless = (this.mapless || 0) + dt) < 2.5) {
+        // the map is still being fetched. They stand by their fire for a moment, and then sail on a map without its paint
         this.phase = 'won';
         this.part = 1;
-        this.mapless = (this.mapless || 0) + dt;
-        if (this.mapless > 6) this.enter(false);
         return;
       }
       this.phase = 'sail';
@@ -389,6 +392,10 @@
       LF.services.track(rep.win ? 'stage_clear' : 'stage_fail', { stage: n, seconds: rep.seconds });
       if (rep.win) {
         LF.audio.play(boss ? 'win' : 'coin');
+        const p = $('.purse svg').getBoundingClientRect(),
+          q = $('#stage').getBoundingClientRect();
+        Sc.loot(p.x - q.x + p.width / 2, p.y - q.y + p.height / 2);
+        U.gain(out.silver);
         if (out.embers) this.bossDown(boss, out);
         if (out.fell > 1 && out.moved) U.kraka(any(K.board.won_after_moving_someone));
         for (const id of out.joined)
@@ -404,18 +411,12 @@
         }
       } else {
         LF.audio.play('lose');
-        const pc = Math.max(1, Math.round((boss ? rep.bossLeft : rep.left) * 100)),
-          who = boss ? LF.foes[boss].name : 'They';
-        U.toast(
-          null,
-          `<b>${who} ${boss ? 'has' : 'have'} ${pc}% left.</b> ${S.tries === 1 ? `The band falls back one ${C.hall.marker} to earn. Send them again when you’re ready.` : 'Raise the band, or arrange the board.'}`,
-          { now: true },
+        U.beaten(
+          n,
+          boss,
+          rep,
+          this.once('lost', () => {}),
         );
-        if (!this.once('lost', () => U.kraka(K.board.first_lost_fight))) {
-          if (S.sameBoard >= 3 && S.sameBoard % 3 === 0)
-            U.kraka(any(K.board.lost_same_board_again).replace('{tries}', S.sameBoard));
-          else if (boss && S.tries === 2 && !C.again) U.kraka(this.hint(boss));
-        }
       }
       U.refresh();
     },
@@ -504,6 +505,7 @@
       await Promise.all([Sc.realm('utgard'), Sc.sheet(g.id)]);
       this.going = false;
       LF.sail.stop();
+      U.getUp();
       this.placing = false;
       this.press = null;
       this.talk = [];
@@ -554,6 +556,12 @@
       this.enter(true);
       U.build();
     },
+    /* they fall back one stop and earn there until the player sends them again */
+    fallBack(byThemselves) {
+      if (!byThemselves) LF.audio.play('tap');
+      this.enter(false, true);
+      U.refresh();
+    },
     challenge() {
       G.challenge(this.S);
       LF.audio.play('tap');
@@ -579,6 +587,7 @@
         this.changed();
       };
       this.phase = 'sail';
+      U.getUp();
       U.open(null);
       if (!LF.sail.ashes(was, on)) on();
     },
@@ -623,6 +632,7 @@
       if (this.placing || this.atGate || this.phase === 'choice') return;
       LF.sail.stop();
       const S = this.S;
+      U.getUp();
       if (S.wall) G.challenge(S);
       this.placing = true;
       this.picked = null;

@@ -2,6 +2,21 @@
 LF.fill = (text, slots) => text.replace(/\{(\w+)\}/g, (m, k) => slots[k] ?? m);
 LF.text = {
   anger: 'The longer this takes, the harder they hit. Don’t be long.',
+  /* the card after a defeat. Kraka has counted, so every number is right */
+  beaten: {
+    late: 'Time ran out.',
+    closest: 'Closest yet',
+    before: 'last time {pc}%',
+    need: '<b>{n} more levels each</b>, and it ends the other way.',
+    one: '<b>One more level each</b>, and it ends the other way.',
+    have: 'You have the silver for it. Tap <b>All</b>.',
+    cap: 'The longfire holds them at level {cap}. Feed it, and they can go on from there.',
+    far: 'It takes more than levels. Look at who stands where, and at what they carry.',
+    now: '<b>That’s enough.</b> Now it ends the other way.',
+    ready: 'They’re strong enough for {cairn} now. I’ve counted.',
+    readyBoss: '{who} falls this time. I’ve counted.',
+    readyBosses: '{who} fall this time. I’ve counted.',
+  },
   joins: {
     bersi: 'He was told to stay home, and didn’t.',
     thyra: 'She was already on the ice, looking for her crew.',
@@ -56,6 +71,11 @@ LF.text = {
         'fenrir_settle',
       ],
     },
+  },
+  /* they would be on the board, but they went out with a boat */
+  missed: {
+    one: '{hero} belongs in this one, and {she}’s at sea. The harbour can call {obj} back.',
+    more: '{heroes} belong in this one, and they’re at sea. The harbour can call them back.',
   },
   raiseFirst: '<b>Silver makes them stronger</b><br>Tap <b>All</b> to raise everybody, or tap one face.',
   gift: g => LF.fill(LF.text.gifts[(g.day - 1) % LF.text.gifts.length], { day: g.day, feathers: g.feathers }),

@@ -8,9 +8,12 @@
     { $, el } = U,
     key = (hall, s) => `tale.${hall}.${s.id}`;
   const BACK = { Vaka: 'vaka', 'A hill, a long way off': 'hill' }; // places that aren't on the road have a picture of their own
+  const SHOWN = { 'fellsend.prologue': { 9: 'coal' } }; // lines that have a painting of their own. It fills the screen, and nobody stands in front of it
+  const shown = q => SHOWN[`${q.hall}.${q.s.id}`] || {};
+  const NAMED = 'fellsend.prologue'; // under its last painting stands the name of the game
   const face = who => LF.faces[who.toLowerCase()] || who.toLowerCase();
   const box = el(
-    `<section id="tale" hidden role="dialog" aria-modal="true" aria-label="A scene"><div class="back"></div><div class="folk"></div><div class="words" aria-live="polite"><b></b><p></p><i></i></div><button class="skip">Skip</button></section>`,
+    `<section id="tale" hidden role="dialog" aria-modal="true" aria-label="A scene"><div class="back"></div><div class="folk"></div><div class="one"></div><h1><strong>Longfire</strong><small>The gods are dead. Their promises aren’t.</small></h1><div class="words" aria-live="polite"><b></b><p></p><i></i></div><button class="skip">Skip</button></section>`,
   );
   $('#sheet').before(box);
   const T = {
@@ -122,7 +125,11 @@
         b = !all && BACK[q.s.where],
         back = box.querySelector('.back');
       box.classList.toggle('skin', all);
+      back.replaceChildren();
       back.style.backgroundImage = b ? `url(assets/scenes/${b}.webp)` : '';
+      if (b === 'vaka') this.hearth(back);
+      box.classList.remove('shown', 'named');
+      for (const p of Object.values(shown(q))) new Image().src = `assets/scenes/${p}.webp`;
       box.classList.toggle('away', !!b);
       LF.services.track('scene', { id: q.s.id });
       if (all) {
@@ -133,6 +140,35 @@
         }
       }
       this.step();
+    },
+    /* the hall at Vaka is a painting, but its fire and the lamps over the door are alive */
+    hearth(back) {
+      const cv = el('<canvas></canvas>'),
+        x = cv.getContext('2d'),
+        q = Math.min(2, devicePixelRatio || 1);
+      back.append(cv);
+      const draw = now => {
+        if (!cv.isConnected || box.hidden) return;
+        const w = back.clientWidth,
+          h = back.clientHeight;
+        if (cv.width !== Math.round(w * q) || cv.height !== Math.round(h * q)) {
+          cv.width = Math.round(w * q);
+          cv.height = Math.round(h * q);
+        }
+        x.setTransform(q, 0, 0, q, 0, 0);
+        const there = U.vaka(x, w, h, LF.scene.calm ? 0 : now / 1000);
+        if (!there || !LF.scene.calm) requestAnimationFrame(draw);
+      };
+      requestAnimationFrame(draw);
+    },
+    /* the name of the game, once, in the place of the words under the last painting of the prologue. It goes by itself, or with a tap */
+    name() {
+      if (this.named || !box.classList.contains('shown') || `${this.now.hall}.${this.now.s.id}` !== NAMED) return false;
+      this.named = true;
+      box.classList.add('named');
+      LF.audio.play('win');
+      this.wait = setTimeout(() => this.scene(), 4200);
+      return true;
     },
     /* no words until the picture is there */
     hush() {
@@ -173,7 +209,7 @@
       clearTimeout(this.wait);
       const s = this.now.s;
       if (++this.i >= s.lines.length) {
-        this.scene();
+        if (!this.name()) this.scene();
         return;
       }
       if (s.id === 'fenrir_before') LF.scene.woke = true;
@@ -188,6 +224,12 @@
       if (!all) this.stand(id, who);
       for (const f of this.folk) f.el.classList.toggle('on', !all && f.id === id);
       box.classList.toggle('all', all);
+      const one = shown(this.now)[this.i];
+      if (one) {
+        box.querySelector('.one').style.backgroundImage = `url(assets/scenes/${one}.webp)`;
+        LF.audio.play('feed');
+      }
+      box.classList.toggle('shown', !!one);
       const name = box.querySelector('b');
       name.textContent = all ? '' : who;
       name.hidden = all;

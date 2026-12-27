@@ -331,10 +331,12 @@
       if (b.dataset.to === key) return;
       b.dataset.to = key;
       b.hidden = !on;
+      this.word = null;
       $('#sail').classList.toggle('waits', on);
       if (!on) return;
       const boss = !this.then && n % 10 === 0 && LF.foes[LF.cairn(this.base + n).place.boss].name;
       b.innerHTML = `<span>Sail to <b>${this.then ? LF.cairn(this.then).hall.name : LF.stops[this.hall][n].name}</b></span>${boss ? `<small>${boss} ${/ and /.test(boss) ? 'are' : 'is'} waiting</small>` : ''}`;
+      this.word = { x: b.offsetLeft + b.offsetWidth / 2, w: b.offsetWidth, y: b.offsetTop };
     },
     /* a hall's last fire is lit: a wave goes over the whole map and leaves the next one behind it, with nothing lit yet */
     turn() {
@@ -634,6 +636,7 @@
       const room = Math.max(160, this.low - this.top);
       this.near = Math.max(b.width / MAP, room / (look ? 1560 : 1340));
       this.ay = this.top + room * (look ? 0.55 : 0.64);
+      $('#rivergo').dataset.to = ' '; // it is measured again
     },
     /* the picture covers the fight completely, so the fight need not be drawn */
     get covers() {
@@ -821,7 +824,7 @@
               ? (smooth(clamp(this.t / 1.8, 0, 1)) * (this.ay - this.top - (this.low - this.top) * 0.3)) / this.z
               : 0; // going home, what's ahead lies below the boat
         this.y += (Math.min(p.y + down, this.phase === 'home' ? END - (this.h - this.ay) / this.z : 1e9) - this.y) * m;
-        this.x += (this.pull(p.x * 0.5 + (q[0] + q[2] * 60) * 0.5, this.y) - this.x) * m * 0.7;
+        this.x += (this.beside(this.pull(p.x * 0.5 + (q[0] + q[2] * 60) * 0.5, this.y), p.x) - this.x) * m * 0.7;
       }
       this.z += (zoom - this.z) * Math.min(1, dt * 3.4);
       const half = this.w / 2 / this.z;
@@ -1418,46 +1421,115 @@
       c.stroke();
       c.fill();
     },
-    /* names stand beside their cairn, on the land side, in two lines if one is too long, or under it when there is no room beside it */
+    /* how a stop's name is written: longer names stand in two lines, broken where they come out narrowest. wide: in css pixels */
+    written(n, here) {
+      const key = this.hall + n + here,
+        kept = this.words?.get(key);
+      if (kept) return kept;
+      const size = here ? 18 : n % 10 ? 14 : 16,
+        c = this.c,
+        words = LF.stops[this.hall][n].name.split(' '),
+        whole = words.join(' ');
+      c.save();
+      c.font = `${here ? 900 : 700} ${size}px ${WORDS}`;
+      const wide = lines => Math.max(...lines.map(q => c.measureText(q).width));
+      let lines = [whole];
+      if (whole.length > 10)
+        for (let i = 1; i < words.length; i++) {
+          const two = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+          if (wide(two) < wide(lines)) lines = two;
+        }
+      const out = { lines, size, wide: wide(lines) };
+      c.restore();
+      if (document.fonts?.status !== 'loading') (this.words ??= new Map()).set(key, out);
+      return out;
+    },
+    /* on which side of its cairn a name stands: on the land, or out over the water where the land is too narrow for it. It is worked out for the camera at rest, so a name never changes sides while the camera moves */
+    aside(n, wide) {
+      const p = this.R.cairns[n - 1],
+        edge = p[0] + p[2] * (n % 10 ? 46 : 70);
+      return (wide + 4) / this.near > (p[2] > 0 ? MAP - edge : edge) ? -p[2] : p[2];
+    },
+    /* names stand beside their cairn. The next stop's name comes first; the others give way to it, and to each other, and one that finds no room is left out */
     names(c, top, bot) {
       const next = this.next,
-        stops = LF.stops[this.hall],
         seen = Math.max(next, this.won),
         u = this.px,
         L = this.x - (this.w / 2) * u,
-        Q = L + this.w * u;
+        Q = L + this.w * u,
+        shown = this.R.cairns
+          .map((p, i) => i + 1)
+          .filter(n => {
+            const y = this.R.cairns[n - 1][1];
+            return n <= seen && y > top - 60 && y < bot + 60;
+          }),
+        put = [],
+        me = this.spot(this.at),
+        alpha = c.globalAlpha;
       c.lineJoin = 'round';
       c.textAlign = 'center';
-      for (let n = 1; n <= seen; n++) {
+      shown.sort((a, b) => Math.abs(a - next) - Math.abs(b - next));
+      for (const n of shown) {
         const p = this.R.cairns[n - 1],
           here = n === next,
           boss = n % 10 === 0,
-          size = (here ? 18 : boss ? 16 : 14) * u;
-        if (p[1] < top - 60 || p[1] > bot + 60) continue;
-        c.font = `${here ? 900 : 700} ${size}px ${WORDS}`;
-        const words = stops[n].name.split(' '),
-          edge = p[0] + p[2] * (boss ? 70 : 46),
-          room = Math.max(60 * u, (p[2] > 0 ? Q - edge : edge - L) - 8 * u);
-        let lines = [words.join(' ')];
-        if (words.length > 1 && c.measureText(lines[0]).width > room) {
-          let best = null;
-          for (let i = 1; i < words.length; i++) {
-            const t = [words.slice(0, i).join(' '), words.slice(i).join(' ')],
-              w = Math.max(...t.map(q => c.measureText(q).width));
-            if (!best || w < best.w) best = { w, t };
-          }
-          lines = best.t;
+          q = this.written(n, here),
+          size = q.size * u,
+          w = q.wide * u,
+          tall = (q.lines.length - 1) * size * 0.98,
+          side = this.aside(n, q.wide),
+          at = p[0] + side * ((boss ? 70 : 46) + w / 2),
+          on = clamp(at, L + w / 2 + 7 * u, Q - w / 2 - 7 * u),
+          x = here || this.looking ? on : clamp(on, at - 12 * u, at + 12 * u),
+          away = n < next ? 1 : -1;
+        let y = p[1] - (boss ? 40 : 24) - tall / 2 + size * 0.32,
+          push = 0;
+        for (const b of put) {
+          const over = Math.min(x + w / 2, b.x1) - Math.max(x - w / 2, b.x0),
+            deep = away > 0 ? b.y1 - (y - size * 0.78) : y + tall + size * 0.26 - b.y0,
+            apart = away > 0 ? y + tall + size * 0.26 < b.y0 : y - size * 0.78 > b.y1;
+          if (over <= 0 || deep <= 0 || apart) continue;
+          const k = deep * Math.min(1, over / (5 * u));
+          y += away * k;
+          push += k;
         }
-        const w = Math.max(...lines.map(q => c.measureText(q).width)),
-          under = w > room + 4 * u,
-          x = clamp(under ? p[0] : p[2] > 0 ? edge + w / 2 : edge - w / 2, L + w / 2 + 7 * u, Q - w / 2 - 7 * u),
-          y0 = under ? p[1] + size * 1.6 : p[1] - (boss ? 40 : 24) - (lines.length - 1) * size * 0.5 + size * 0.32;
+        let a = here ? 1 : clamp(1 - Math.abs(x - on) / (w * 0.3), 0, 1) * clamp(1 - (push - 16 * u) / (10 * u), 0, 1);
+        if (side !== p[2]) {
+          // out over the water it makes way for the boat
+          const dx = Math.abs(x - me.x) - w / 2 - 62,
+            dy = Math.abs(y + tall / 2 - me.y + 50) - tall / 2 - 100;
+          a *= clamp(Math.max(dx, dy) / (12 * u) + 0.5, 0, 1);
+        }
+        if (this.word && !here) {
+          // nothing is written half under the button
+          const dx = Math.abs((x - this.x) * this.z + this.w / 2 - this.word.x) - (q.wide + this.word.w) / 2,
+            dy = this.word.y - this.ay - (y + tall + size * 0.26 - this.y) * this.z;
+          a *= clamp(1 + Math.max(dx, dy) / 8, 0, 1);
+        }
+        if (a <= 0) continue;
+        put.push({ x0: x - w / 2, x1: x + w / 2, y0: y - size * 0.78, y1: y + tall + size * 0.26 });
+        c.globalAlpha = alpha * a;
+        c.font = `${here ? 900 : 700} ${size}px ${WORDS}`;
         c.lineWidth = 4.5 * u;
         c.strokeStyle = 'rgba(42,20,52,.92)';
         c.fillStyle = here ? '#ffe3a0' : n <= this.lit ? '#ffd6a6' : '#fff8ea';
-        lines.forEach((q, i) => c.strokeText(q, x, y0 + i * size * 0.98));
-        lines.forEach((q, i) => c.fillText(q, x, y0 + i * size * 0.98));
+        q.lines.forEach((s, i) => c.strokeText(s, x, y + i * size * 0.98));
+        q.lines.forEach((s, i) => c.fillText(s, x, y + i * size * 0.98));
       }
+      c.globalAlpha = alpha;
+    },
+    /* the camera moves over so far that the next stop's name fits beside its cairn, as long as the boat stays in the picture */
+    beside(x, boat) {
+      const n = this.next,
+        p = this.R.cairns[n - 1];
+      if (!p || this.way) return x;
+      const half = this.w / 2 / this.z,
+        { wide } = this.written(n, true),
+        side = this.aside(n, wide),
+        end = p[0] + side * ((n % 10 ? 46 : 70) + (wide + 10) / this.z),
+        to = side > 0 ? Math.max(x, end - half) : Math.min(x, end + half),
+        room = Math.max(0, half - 130);
+      return clamp(to, boat - room, boat + room);
     },
     /* the big thing at the end of each place. Ogmund's ship is gone once it is ours */
     landmarks(c, top, bot) {
