@@ -1,8 +1,10 @@
-# Makes the Android game on every push to main. With the signing key in the repository's secrets it makes the file for
+# Makes the Android game when something about the phone build changes, or when somebody asks for it (Actions, Android, Run workflow). With the signing key in the repository's secrets it makes the file for
 # Google Play (.aab) and one to install by hand (.apk). Without the key it makes a test version only.
 name: Android
 on:
-  push: { branches: [main] }
+  push:
+    branches: [main, claude/**]
+    paths: [phone/**, package-lock.json, tools/build.mjs, src/platform/phone.js, .github/workflows/android.yml]
   workflow_dispatch:
 jobs:
   build:

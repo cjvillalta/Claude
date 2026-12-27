@@ -1,7 +1,12 @@
-# Makes the iPhone game, only when somebody asks for it (Actions, iPhone, Run workflow), because Mac minutes are dear.
+# Makes the iPhone game when somebody asks for it (Actions, iPhone, Run workflow). On a working branch it only checks that it
+# builds, and only when something about the phone build changes, because Mac minutes are dear.
 # With the App Store Connect key in the repository's secrets it goes straight to TestFlight. Without, it only checks that it builds.
 name: iPhone
-on: workflow_dispatch
+on:
+  push:
+    branches: [claude/**]
+    paths: [phone/**, package-lock.json, tools/build.mjs, src/platform/phone.js, .github/workflows/ios.yml]
+  workflow_dispatch:
 jobs:
   build:
     runs-on: macos-26
@@ -20,10 +25,10 @@ jobs:
       - run: node tools/build.mjs
       - run: node phone/make.mjs ios
       - name: Does it build
-        if: env.KEY == ''
+        if: env.KEY == '' || github.event_name == 'push'
         run: xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
       - name: Send it to TestFlight
-        if: env.KEY != ''
+        if: env.KEY != '' && github.event_name == 'workflow_dispatch'
         run: |
           export P8="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
           echo "$KEY" | base64 -d > "$P8"
