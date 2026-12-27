@@ -25,7 +25,7 @@ for try in "debug debug/app-debug.apk" "store /tmp/store.apk"; do
   grep -E "FATAL EXCEPTION|AndroidRuntime|Capacitor|chromium" /tmp/log.txt | tail -60 || true
   adb shell dumpsys meminfo "$id" | grep -E "TOTAL PSS|Native Heap:|Graphics:" || true
   if ! adb shell pidof "$id" >/dev/null; then echo "::error::$name: the game closed by itself"; bad=1; fi
-  if grep -qE "FATAL EXCEPTION|Capacitor/Console.*(Uncaught|Error)" /tmp/log.txt; then echo "::error::$name: errors in the log above"; bad=1; fi
+  if grep -E "FATAL EXCEPTION|Capacitor/Console.*(Uncaught|Error)" /tmp/log.txt; then echo "::error::$name: errors in the log above"; bad=1; fi
   adb exec-out screencap -p >"$GITHUB_WORKSPACE/pictures/$name.png" || { echo "::error::$name: the simulated phone stopped answering"; free -m; sudo dmesg | grep -iE "out of memory|killed process" | tail -5; exit 1; }
 done
 exit $bad

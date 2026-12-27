@@ -172,6 +172,6 @@ LF.foes = {
     walk: 0,
     size: 1.12,
     box: [2, 3],
-    trick: { kind: 'breath', first: 4, every: 8, power: 3, says: 'The mountain breathes in' },
+    trick: { kind: 'breath', first: 4, every: 6, power: 3, says: 'The mountain breathes in' },
   },
 };

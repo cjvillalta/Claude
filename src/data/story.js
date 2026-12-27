@@ -189,7 +189,7 @@ Object.assign(LF.text.bossHint ??= {}, {
  "orri": "His scream jumps from one hero to the next as long as they’re standing side by side. Leave gaps.",
  "hrym": "He walks to the High Seat and hits twice as hard from it. Have somebody sitting there first.",
  "kolbein": "There’s a door on your side of the board. Guests keep coming in until somebody stands in it.",
- "blodughadda": "The water comes up from the bottom of the board, one row at a time. Anyone standing in it is slow. Start high.",
+ "blodughadda": "The water comes up from the bottom of the board, one row at a time. Every wave hits whoever’s standing in it, and slows them down. Start high.",
  "asgrim": "He has to put that stone down somewhere, and he picks the line with the fewest people in it. Leave him an empty one.",
  "hollow": "She leads away anybody who’s standing by themselves. Keep everyone next to someone.",
  "mara": "It sits on whoever has done the most damage, and they sleep until it moves. Don’t let one hero do all the work.",
@@ -199,7 +199,7 @@ Object.assign(LF.text.bossHint ??= {}, {
  "fjalar": "They pour for whoever hits hardest, and that hero swings at whatever’s nearest. Make sure it’s a foe.",
  "andvari": "He comes up underneath the gold and bites whoever’s standing on it. Nobody has to stand on it.",
  "regin": "He takes half of what your healthiest hero has left. Bring somebody who can mend.",
- "fafnir": "Every few seconds another square on your side turns to gold. It makes you strong and it eats you alive. Be quick."
+ "fafnir": "Every few seconds another square on your side turns to gold, and then he breathes on it. It makes you strong and it burns. Be quick."
 });
 Object.assign(LF.text.foeHint ??= {}, {
  "breathless": "slow, tough, and more of them come up through the holes",

@@ -1,13 +1,18 @@
-# Runs on every push: is anything missing from the game, and does the phone version come together?
+# Runs on every push: is anything missing from the game, does it play without errors, and does the phone version come together?
 name: Check
 on: [push, pull_request]
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      - run: node tools/check.mjs
+      - run: node tools/dev/play.mjs 1 50
+      - run: node tools/dev/dark.mjs
       - run: node tools/build.mjs
+      - run: node tools/dev/phone.mjs
       - run: node tools/pace.mjs 25 -settle

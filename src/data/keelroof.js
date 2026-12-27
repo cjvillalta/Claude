@@ -170,7 +170,7 @@ Object.assign(LF.foes, {
     walk: 0,
     size: 1.12,
     box: [2, 3],
-    trick: { kind: 'tide', first: 4, every: 5, slow: 0.3, says: 'The tide is coming in' },
+    trick: { kind: 'tide', first: 4, every: 5, slow: 0.3, power: 0.4, says: 'The tide is coming in' },
   },
 });
 LF.halls.push({

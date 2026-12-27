@@ -49,10 +49,18 @@
     named_piece: At.forge?.lines,
     piece_named: At.forge?.named,
   });
-  const person = id => ({ hero: H[id].short, She: H[id].she, her: H[id].obj });
+  const person = id => ({ hero: H[id].short, She: H[id].she, her: H[id].obj }),
+    ONE = { olves: 'olf', lice: 'louse', men: 'man', wives: 'wife', s: '' };
   LF.saga = {
     number: n0,
     ordinal: ord,
+    /* "9 grey wolves", and "One grey wolf" */
+    count: (id, n) =>
+      n === 1
+        ? LF.foes[id].counted
+            .replace('{n}', 'One')
+            .replace(/^(One (?!of ).*?)(olves|lice|men|wives|s)(?= of |$)/, (_, a, b) => a + ONE[b])
+        : LF.foes[id].counted.replace('{n}', n0(n)),
     say: pick,
     any: a => (typeof a === 'string' ? a : a[Math.floor(Math.random() * a.length)]),
     found: q =>
@@ -89,10 +97,10 @@
         days = Math.floor(st.hours / 24),
         C = LF.cairn(st.reached),
         out = [];
+      // whoever is spoken of by number. A boss is one of a kind and has a line of its own
       const kills = top(st.kills),
-        foes = top(st.slain),
-        fell = top(st.fell),
-        total = foes.reduce((s, f) => s + f[1], 0);
+        foes = top(st.slain).filter(([f, n]) => LF.foes[f].counted && n > 1),
+        fell = top(st.fell);
       const h1 = kills[0]?.[0],
         h2 = kills[1]?.[0],
         s = {
@@ -111,7 +119,7 @@
           boss: st.boss && LF.foes[st.boss].name,
         };
       if (foes.length) {
-        s.counted = LF.foes[foes[0][0]].counted.replace('{n}', n0(foes[0][1]));
+        s.counted = LF.saga.count(...foes[0]);
         s.n = n0(foes[0][1]);
       }
       const hero = id => {
@@ -139,7 +147,7 @@
             ? LF.fill(LF.text.oneCairn[(S.returns || 0) % LF.text.oneCairn.length], s)
             : pick(S, 'stages_cleared', s),
         );
-      if (total) out.push(pick(S, 'enemies_beaten', s));
+      if (foes.length) out.push(pick(S, 'enemies_beaten', s));
       if (h1 && h2 && kills[0][1] > 2) {
         hero(h1);
         s.hero2 = H[h2].short;
@@ -191,7 +199,7 @@
         LF.saga.names(S);
       }
       if (st.stopped) out.push(pick(S, 'stuck', s));
-      if (!st.cleared && !total) out.push(pick(S, 'nothing_happened', s));
+      if (!st.cleared && !top(st.slain).length) out.push(pick(S, 'nothing_happened', s));
       if (st.pay.silver >= 1) out.push(pick(S, 'loot', s));
       S.returns = (S.returns || 0) + 1;
       if (S.returns % 10 === 7) {

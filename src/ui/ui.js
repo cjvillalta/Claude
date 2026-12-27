@@ -251,6 +251,8 @@
           box.querySelector('b').textContent = LF.foes[u.id].name;
           box.querySelector('em').textContent = '';
           box.classList.remove('over');
+          box.style.removeProperty('--anger');
+          delete box.dataset.times;
         }
         if (A.atGate) {
           const done = Object.values(b.facts.dealt).reduce((a, n) => a + n, 0),
@@ -262,7 +264,17 @@
             if (over && best) LF.audio.play('win');
           }
           box.querySelector('i').style.transform = `scaleX(${over ? 1 : done / best})`;
-        } else box.querySelector('i').style.transform = `scaleX(${Math.max(0, u.hp / u.max)})`;
+        } else {
+          box.querySelector('i').style.transform = `scaleX(${Math.max(0, u.hp / u.max)})`;
+          // how much harder than at the start the boss hits by now
+          const times = (b.swells || 1) ** Math.floor(A.tau / LF.Battle.STEPS),
+            word = times > 1.15 ? times.toFixed(1) : '';
+          if (box.dataset.times !== word) {
+            box.dataset.times = word;
+            box.querySelector('em').innerHTML = word && `${ico('anger')}×${word}`;
+            box.style.setProperty('--anger', Math.min(1, Math.log(times) / 1.8).toFixed(2));
+          }
+        }
         box.querySelector('u').style.transform = `scaleX(${Math.max(0, 1 - A.tau / b.limit)})`;
       }
       this.drawHearth(t, dt);
@@ -345,13 +357,15 @@
       if (c) c.onclick = () => this.close();
       return d;
     },
-    close() {
+    /* then: what this sheet leads to. It comes before whatever else has been waiting for its turn */
+    close(then) {
       const s = $('#sheet');
       s.hidden = true;
       s.innerHTML = '';
       delete s.dataset.hold;
       const next = this.after;
       this.after = null;
+      then?.();
       next?.();
     },
     /* sheets wait for each other too: show this one as soon as nothing else is open */

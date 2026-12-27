@@ -1,4 +1,4 @@
-/* sail.js: the river between the fights. After a win the boat sails to the next stop; from the top line the player can open the whole river and look along it.
+/* sail.js: the river between the fights. After a win the boat waits on the map until the player sends it on to the next stop; from the top line the player can open the whole river and look along it.
    Every hall has a map of its own, painted in six pictures (assets/map). Everything that moves is drawn here, on a canvas of its own between the fight and the controls: the boat, the fires, names, light on the water, clouds.
    All drawing is in map pixels: 1080 wide, 10000 tall, y counted from the top (data/route.js). Names, notes and what is said on board are in data/stops.js.
    Stops are counted from 1 to 50 on every map, and 0 is where the boat comes in. A stage is counted through all the halls: go() and where() turn one into the other. */
@@ -107,6 +107,8 @@
     all: null,
     way: '',
     drop: 0, // way: 'home' and 'ashes' are the two trips that don't lead to the next stop
+    stay: false,
+    held: null, // stay: the boat waits for the player's word. held: where it waits while they look along the river
     init() {
       for (const r of Object.values(LF.routes)) for (const m of r.marks) m.x = clamp(m.x, m.w / 2, MAP - m.w / 2);
       const cv = (this.cv = $('#river'));
@@ -122,6 +124,10 @@
         this.drift = 0;
         this.look = this.hold(this.spot(this.at).y);
         this.tell('');
+      };
+      $('#rivergo').onclick = () => {
+        LF.audio.play('tap');
+        this.skip();
       };
       addEventListener('resize', () => this.open && this.fit());
     },
@@ -234,12 +240,12 @@
         near = [hall, ...(n > 45 ? [this.where(stage + 50).hall] : []), ...(this.open ? [this.hall] : [])];
       for (const h in LF.routes)
         if (!near.includes(h))
-          for (const t of [...LF.routes[h].tiles, LF.routes[h].over, ...this.big(h)]) {
+          for (const t of this.pieces(h)) {
             delete got[t];
             delete asked[t];
           }
       const y = LF.routes[hall].stops[n - 1][1];
-      for (const t of this.big(hall, m => m.y > y - 1300 && m.y - m.h < y + 900)) load(t);
+      for (const m of LF.routes[hall].marks) if (m.y > y - 1300 && m.y - m.h < y + 900) load('landmark-' + m.id);
       if (this.homeward(stage)) for (const t of this.long) load(t);
       return Promise.all(this.needs(stage).map(load));
     },
@@ -247,15 +253,18 @@
       return this.needs(stage).every(k => got[k]);
     },
 
-    /* the pictures of a hall's landmarks, or of some of them */
-    big: (hall, some = () => true) => LF.routes[hall].marks.filter(some).map(m => 'landmark-' + m.id),
+    /* the pictures a hall's map is made of */
+    pieces(hall) {
+      const R = LF.routes[hall];
+      return [...R.tiles, R.over, ...R.marks.map(m => 'landmark-' + m.id)];
+    },
     /* everything it takes to show a map from end to end */
     get long() {
-      return [...this.R.tiles, ...this.big(this.hall), 'marks', 'ship', 'ship-sail', 'ship-home'];
+      return [...this.pieces(this.hall), 'marks', 'ship', 'ship-sail', 'ship-home'];
     },
     /* somebody is about to start over from this stage: its map is fetched while they think about it */
     early(stage) {
-      for (const t of LF.routes[this.where(stage).hall].tiles) load(t);
+      for (const t of this.pieces(this.where(stage).hall)) load(t);
     },
     /* the first river is won, for the first time */
     homeward(stage) {
@@ -263,7 +272,7 @@
     },
 
     /* ---------- sailing on after a win ---------- */
-    /* from and to: two stages, one after the other. done is called as the picture gives way to the next fight */
+    /* from and to: two stages, one after the other. o.stay: the boat waits for the player's word. done is called as the picture gives way to the next fight */
     trip(stage, next, o = {}) {
       const from = this.go(stage),
         to = from < 50 ? this.where(next).n : from,
@@ -289,21 +298,43 @@
         sayIn: 0.15,
         head: null,
         boatNow: stage === 10 && o.first && !LF.app.S.runs ? 'rowboat' : this.boat(),
-        closeUp: 1.12,
+        chains: !LF.scene.calm && from < 50 && !!CHAINS[this.hall]?.includes(to) ? 1.5 : 0,
+        stay: !!o.stay,
+        held: null,
       });
-      this.length = this.boss ? 3.4 : 1.9;
-      if (this.say.length)
-        this.length = clamp(this.say.reduce((n, q) => n + this.sayFor(q), 0) + 0.3, this.length, this.boss ? 6 : 4);
-      this.chains = !LF.scene.calm && from < 50 && !!CHAINS[this.hall]?.includes(to) ? 1.5 : 0;
-      this.length += this.chains;
       const p = this.spot(from),
         q = this.R.cairns[from - 1];
       this.x = p.x * 0.5 + (q[0] + q[2] * 60) * 0.5;
       this.y = p.y;
-      this.z = this.near * this.closeUp;
+      this.z = this.near * 1.12;
       this.bits = [];
       this.tell('');
       LF.audio.play('sail');
+    },
+    /* off to the next stop. What hasn't been said on board yet is said on the way */
+    cast() {
+      const long = this.from ? (this.boss ? 3.4 : 1.9) : 3,
+        words = this.say.reduce((n, q) => n + this.sayFor(q), 0);
+      this.length = (words ? clamp(words + 0.3, long, this.boss ? 6 : 4) : long) + this.chains;
+      if (this.stay) LF.audio.play('sail');
+      this.stay = false;
+      this.phase = 'sail';
+      this.t = 0;
+      if (LF.scene.calm) this.at = this.to;
+    },
+    /* the button that gives the boat its word, and says where to */
+    offer() {
+      const on = this.stay && this.open && !this.looking && this.phase !== 'home',
+        b = $('#rivergo'),
+        n = this.to,
+        key = on ? [this.hall, n, this.then].join() : '';
+      if (b.dataset.to === key) return;
+      b.dataset.to = key;
+      b.hidden = !on;
+      $('#sail').classList.toggle('waits', on);
+      if (!on) return;
+      const boss = !this.then && n % 10 === 0 && LF.foes[LF.cairn(this.base + n).place.boss].name;
+      b.innerHTML = `<span>Sail to <b>${this.then ? LF.cairn(this.then).hall.name : LF.stops[this.hall][n].name}</b></span>${boss ? `<small>${boss} ${/ and /.test(boss) ? 'are' : 'is'} waiting</small>` : ''}`;
     },
     /* a hall's last fire is lit: a wave goes over the whole map and leaves the next one behind it, with nothing lit yet */
     turn() {
@@ -325,7 +356,6 @@
         drop: 0,
         chains: 0,
         head: null,
-        length: 3,
         x: p.x * 0.5 + (q[0] + q[2] * 60) * 0.5,
         y: p.y,
         z: this.near * 1.12,
@@ -359,6 +389,8 @@
         drop: 0,
         chains: 0,
         swap: 0,
+        stay: false,
+        held: null,
         say: [],
         high,
         length: clamp((high - n + 1) * 0.09, 1.4, 4.2),
@@ -405,16 +437,18 @@
     /* the whole river, to look along. The fight goes on underneath */
     browse() {
       if (this.phase === 'look') return;
-      if (this.open) {
+      const held =
+        this.stay && this.open && Object.fromEntries(KEEP.concat('done', 'then', 'chains').map(k => [k, this[k]]));
+      if (this.open && !held) {
         const f = this.done;
         this.stop();
         f?.();
       }
       LF.audio.play('tap');
-      const n = this.go(LF.app.S.stage),
+      const n = held ? held.from : this.go(LF.app.S.stage),
         p = this.spot(n),
         H = this.H;
-      for (const t of [...this.R.tiles, this.R.over, 'marks', this.boat(), 'ship-sail']) load(t);
+      for (const t of [...this.pieces(this.hall), 'marks', this.boat(), 'ship-sail']) load(t);
       this.show('look');
       Object.assign(this, {
         at: n,
@@ -429,6 +463,7 @@
         drop: 0,
         past: null,
         then: 0,
+        held,
         boatNow: this.boat(),
         look: p.y,
         x: this.middle(p.y),
@@ -457,16 +492,35 @@
       }
     },
     leave() {
-      if (this.phase === 'look') {
-        this.phase = 'out';
-        this.t = 0;
-        this.done = null;
+      if (this.phase !== 'look') return;
+      if (this.held) {
+        // the boat still waits where it was
+        this.show('trip');
+        this.tell('');
+        Object.assign(this, this.held, { phase: 'wait', t: 0, stay: true, held: null, say: [], bits: [] });
+        return;
       }
+      this.phase = 'out';
+      this.t = 0;
+      this.done = null;
     },
-    /* a tap hurries it along: first to the landing, then into the fight */
+    /* a tap sends the boat off, and after that it hurries it along: first to the landing, then into the fight */
     skip() {
       this.wait = 0;
       if (this.phase === 'out') return;
+      if (this.stay && this.phase !== 'home') {
+        this.lit = this.from;
+        if (this.swap) this.boatNow = this.boat();
+        this.swap = 0;
+        if (this.way === 'home') this.ride();
+        else if (this.then) this.turn();
+        else if (this.phase === 'turn') {
+          this.past = null;
+          this.phase = 'wait';
+          this.t = 0;
+        } else this.cast();
+        return;
+      }
       if (this.phase === 'land') {
         this.t = 9;
         return;
@@ -503,8 +557,9 @@
     },
     stop() {
       if (!this.open) return;
-      this.done = this.past = null;
+      this.done = this.past = this.held = null;
       this.then = 0;
+      this.stay = false;
       this.show(null);
     },
 
@@ -636,19 +691,19 @@
         if (this.t > T.fire) {
           if (this.way === 'home') this.ride();
           else if (this.then) this.turn();
-          else {
-            this.phase = 'sail';
+          else if (this.stay) {
+            this.phase = 'wait';
             this.t = 0;
-            if (calm) this.at = this.to;
-          }
+          } else this.cast();
         }
         zoom *= this.boss ? 0.86 : 1.06;
       } else if (this.phase === 'turn') {
         if (this.t > T.turn) {
           this.past = null;
-          this.phase = 'sail';
-          this.t = 0;
-          if (calm) this.at = this.to;
+          if (this.stay) {
+            this.phase = 'wait';
+            this.t = 0;
+          } else this.cast();
         }
       } else if (this.phase === 'home') {
         const k = clamp(this.t / RIDE, 0, 1),
@@ -722,7 +777,7 @@
           return;
         }
         if (!this.looking) zoom *= 1.1;
-      } else if (this.phase === 'look') {
+      } else if (this.phase === 'look' && !this.held) {
         const q = this.where(LF.app.S.stage),
           n = q.n;
         if (q.base !== this.base) {
@@ -735,7 +790,8 @@
           if (this.at > was) this.lit = Math.max(this.lit, Math.floor(was));
         }
       }
-      if (this.phase === 'fire' || this.phase === 'sail' || this.phase === 'home') {
+      this.offer();
+      if (['fire', 'wait', 'sail', 'home'].includes(this.phase)) {
         if ((this.sayIn -= dt) <= 0 && this.say.length) {
           const q = this.say.shift();
           this.sayIn = this.sayFor(q);

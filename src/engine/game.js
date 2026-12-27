@@ -43,6 +43,7 @@
     wallBoard: '', // the cairn that beat us, how often, clears since, what it had left
     bosses: {},
     choices: {},
+    owed: null,
     order: 'guard',
     people: 0,
     jobs: { nets: 0, smithy: 0, birds: 0 },
@@ -62,7 +63,7 @@
     tally: { foes: {}, kills: {}, oaths: 0, clears: 0, silver: 0 },
     log: [],
     told: {},
-    settings: { sound: true, music: true, calm: false, speed: 1, sail: true },
+    settings: { sound: true, music: true, calm: false, speed: 1 },
   });
   const G = { VERSION, HOUR, KINDS, fresh, dayOf }; // home.js adds what opens at Vaka later on
 
@@ -644,6 +645,8 @@
     G.autoBoard(S);
     return got;
   };
+  /* the hall that has been won and still waits for its answer, Raid or Settle. Nobody walks on without one */
+  G.unanswered = S => LF.halls.find((h, i) => S.bosses[i * 50 + 50] && !S.choices[h.id])?.id;
   G.choose = (S, hall, what) => {
     const c = E.choice[what],
       hours = c.hours || 0,
@@ -762,7 +765,7 @@
     let ran = 0,
       repeat = 0;
     const base = {};
-    while (ran < fights && ran < 70) {
+    while (ran < fights && ran < 70 && !G.unanswered(S)) {
       const n = S.stage,
         rep = G.battle(S).finish(),
         out = G.settleFight(S, rep, true);
@@ -785,10 +788,6 @@
         story.iron += out.iron;
         if (out.kit) story.kit.push(out.kit);
         if (out.named) story.named.push(out.named);
-        if (out.choice) {
-          story.choice = out.choice;
-          break;
-        }
         if (S.wall) repeat++;
       } else {
         story.lost++;
@@ -800,10 +799,11 @@
       if (S.wall && repeat >= 3) break;
     }
     story.fights = ran;
-    // the rest of the night is more of the same: scale the last honest count up to the hours that were paid
-    const k = ran ? Math.max(1, fights / ran) : 0;
+    story.choice = G.unanswered(S) || null;
+    // the rest of the night is more of the same: scale the last honest count up to the hours that were paid. Whoever waits for an answer fights no more, and a boss falls only as often as he really fell
+    const k = ran && !story.choice ? Math.max(1, fights / ran) : 1;
     for (const f in base) {
-      story.slain[f] = Math.round(base[f] * k);
+      story.slain[f] = Math.round(base[f] * (LF.foes[f].boss ? 1 : k));
       S.tally.foes[f] = (S.tally.foes[f] || 0) + story.slain[f] - base[f];
     }
     for (const h in story.kills) {
@@ -833,12 +833,21 @@
     story.best = S.best;
     return story;
   };
+  /* what was earned away stays owed until the player has taken it. So a night's pay outlives a phone that goes dark in the middle of the telling */
+  G.owe = (S, pay) => {
+    const had = S.owed || {};
+    S.owed = Object.fromEntries(['silver', 'iron', 'marks'].map(k => [k, (had[k] || 0) + pay[k]]));
+    return S.owed;
+  };
   G.takeSpoils = (S, story) => {
-    const p = story.pay;
+    const p = S.owed || story?.pay;
+    if (!p) return null;
+    S.owed = null;
     S.silver += p.silver;
     S.tally.silver += p.silver;
     S.iron += p.iron;
     S.marks += p.marks;
+    return p;
   };
 
   /* ---------- saves ---------- */

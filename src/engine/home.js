@@ -191,7 +191,8 @@
   G.week = (now = Date.now()) => dayOf(+monday(now));
   G.giantNow = (S, now = Date.now()) => LF.giants[(Math.round(+monday(now) / (168 * HOUR)) + 3) % LF.giants.length]; // + 3: the week of launch starts with Skrymir, and so does the week this was built
   G.giantFight = (S, now) => {
-    const row = LF.stageRow(Math.max(1, S.best)),
+    const n = Math.max(1, S.best),
+      row = LF.stageRow(LF.cairn(n).boss ? n - 1 : n), // a boss's own numbers say nothing about how strong the band is
       g = G.giantNow(S, now),
       f = LF.foes[g.id];
     return new LF.Battle({

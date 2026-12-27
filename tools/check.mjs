@@ -102,6 +102,53 @@ for (const hall in LF.scenes)
     }
   }
 for (const id of LF.people) file(`assets/people/${id}.webp`, id);
+/* what Kraka tells after some hours away, from every stage, whoever fell there and however it went. Nothing in it may stop the game or leave a word open */
+{
+  const G = LF.game,
+    order = LF.heroOrder;
+  for (let n = 1; n <= LF.halls.length * 100; n++) {
+    const wave = LF.waveFor(n).map(f => f.id);
+    for (let k = 0; k < 24; k++) {
+      const S = G.fresh(0),
+        some = (l, most) =>
+          Object.fromEntries(l.filter((_, i) => (n + k + i) % 3).map((id, i) => [id, 1 + ((k * (i + 3)) % most)])),
+        won = k % 4 > 0;
+      S.best = S.runBest = n;
+      S.returns = n + k;
+      G.join(S);
+      if (n > 50) S.choices.fellsend = k % 2 ? 'raid' : 'settle';
+      const st = {
+        ms: 6e4 * (1 + ((n * 7 + k * 131) % 4000)),
+        cleared: won ? k % 5 : 0,
+        beaten: won && LF.cairn(n).boss ? [LF.cairn(n).place.boss] : [],
+        slain: k === 1 ? { [LF.cairn(n).place.boss]: 3 } : some(wave, 40),
+        kills: some(order, 30),
+        fell: k % 3 ? some(order, 6) : {},
+        first: k % 3 ? some(order, 2) : {},
+        front: some(order, 20),
+        fights: 1 + k * 3,
+        lost: k % 7,
+        turned: k % 5 ? null : order[k % order.length],
+        alone: k % 6 ? null : order[(k + n) % order.length],
+        stopped: won ? null : n,
+        boss: !won && LF.cairn(n).boss ? LF.cairn(n).place.boss : null,
+        pay: { silver: k * 1000 },
+        reached: n,
+        best: n,
+        feathers: k % 2,
+      };
+      st.hours = st.ms / 36e5;
+      st.paid = Math.min(st.hours, 12);
+      try {
+        const lines = LF.saga.ofReturn(S, st);
+        if (!lines.length) bad('nothing to tell at stage', n);
+        for (const l of lines) if (/undefined|null|NaN|\{\w+\}/.test(l)) bad('an open word in', l);
+      } catch (e) {
+        bad('the telling stops at stage', n + ':', e.message);
+      }
+    }
+  }
+}
 /* what opens at home: words, pictures and figures for the harbour, the cub, the forge, the book, the gate and the stall */
 const W = LF.home,
   E = LF.economy,

@@ -1,6 +1,7 @@
 /* On-screen words, in one place so they can be translated later. The story thread's words are laid over these by data/story.js. */
 LF.fill = (text, slots) => text.replace(/\{(\w+)\}/g, (m, k) => slots[k] ?? m);
 LF.text = {
+  anger: 'The longer this takes, the harder they hit. Don’t be long.',
   joins: {
     bersi: 'He was told to stay home, and didn’t.',
     thyra: 'She was already on the ice, looking for her crew.',

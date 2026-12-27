@@ -255,6 +255,22 @@ svg {
 #boss em:empty {
   display: none;
 }
+/* the angrier the boss, the redder its number and the light around its bar */
+#boss em svg {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  margin-right: 3px;
+  vertical-align: -2px;
+}
+#boss[style*='--anger'] em {
+  color: color-mix(in srgb, #ff4a2e calc(var(--anger) * 100%), #ffd98c);
+}
+#boss[style*='--anger'] .bar {
+  box-shadow:
+    0 0 0 1px rgba(235, 192, 110, 0.75),
+    0 0 calc(4px + 14px * var(--anger)) rgba(255, 70, 36, var(--anger));
+}
 #boss.over .bar i {
   background: linear-gradient(#ffe9a8, #e0a03a);
 }
@@ -658,6 +674,37 @@ svg {
   object-fit: cover;
   flex: none;
   box-shadow: 0 0 0 1px rgba(235, 192, 110, 0.6);
+}
+/* the word that sends the boat on to the next stop */
+#rivergo {
+  position: absolute;
+  inset: auto 12px calc(var(--dock) + 12px);
+  margin: 0 auto;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  min-height: 48px;
+  padding: 7px 22px 9px;
+  border-radius: 24px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  font-size: 18px;
+  line-height: 1.1;
+  animation: rise 0.24s ease-out;
+}
+#rivergo[hidden] {
+  display: none;
+}
+#rivergo b {
+  font-weight: 900;
+}
+#rivergo small {
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+#sail.trip.waits #rivernote {
+  bottom: calc(var(--dock) + 74px);
 }
 #app.sailing #line,
 #app.sailing #boss,
@@ -2311,6 +2358,12 @@ textarea {
 .large #rivernote > div,
 .large #tale .words {
   zoom: 1.125;
+}
+.large #rivergo {
+  font-size: 20px;
+}
+.large #rivergo small {
+  font-size: 16px;
 }
 
 @keyframes pop {

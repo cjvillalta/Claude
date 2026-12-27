@@ -191,15 +191,16 @@
         this.say('guest', { u: g.uid, c: D.c, r: D.r });
       },
     },
-    /* the tide: one more row of the board under water. Heroes in it walk and strike slower (battle.js, drag) */
+    /* the tide: one more row of the board under water. Heroes in it walk and strike slower (battle.js, drag), and every new wave hits all of them */
     tide: {
       aim() {
         return this.water < COLS ? { cells: row(this.water) } : null;
       },
-      land(u, T) {
+      land(u, T, n) {
         this.water++;
         this.slow = T.slow;
         this.say('tide', { rows: this.water });
+        for (const x of this.side(0)) if (x.c < this.water) this.hurt(u, x, n, { trick: true });
       },
     },
 
@@ -362,7 +363,7 @@
         if (!v.dead) this.hurt(u, v, v.hp * T.share, { trick: true });
       },
     },
-    /* Fafnir: one more square turns to gold, from the middle of our side outwards. Never the High Seat */
+    /* Fafnir: one more square turns to gold, from the middle of our side outwards. Never the High Seat. Then he burns everybody who stands on gold */
     gild: {
       aim() {
         let q = null,
@@ -380,6 +381,7 @@
       land(u, T, n, on, v, cells) {
         this.gold.push(cells[0]);
         this.say('gilt', { c: cells[0][0], r: cells[0][1] });
+        for (const x of this.side(0)) if (this.gilt(x)) this.hurt(u, x, n, { trick: true });
       },
     },
   };

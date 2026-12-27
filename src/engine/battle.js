@@ -30,7 +30,7 @@
 
   class Battle {
     /* ours: [{ id, c, r, attack, hp, star, oath, quick, lv }] from LF.game.muster; wave: from LF.waveFor. swells: how much harder the foes hit every second */
-    constructor({ ours, wave, limit = LF.economy.timing.limit, gold = wave.gold || [], swells = 0 }) {
+    constructor({ ours, wave, limit = LF.economy.timing.limit, gold = wave.gold || [], swells = wave.swells || 0 }) {
       this.gold = [...gold];
       this.swells = swells;
       this.water = 0;
@@ -89,6 +89,7 @@
           reach: f.reach,
           walk: f.walk,
           boss: f.boss,
+          wide: o.wide,
           def: f,
           trick: f.trick ? { ...f.trick, at: sec(f.trick.first) } : null,
         };
@@ -217,7 +218,7 @@
         for (const a of now) a.land();
       }
       if (t % 5 === 0) this.half();
-      if (this.swells && t % STEPS === 0) for (const u of this.units) if (u.side) u.atk *= this.swells; // the weekly giant only gets angrier
+      if (this.swells && t % STEPS === 0) for (const u of this.units) if (u.side) u.atk *= this.swells; // bosses and the weekly giant only get angrier
       if (this.holes.length && t === sec(LF.HOLES.after)) this.open();
       for (const u of this.units) {
         if (u.dead) {
@@ -428,9 +429,10 @@
                 return;
               }
               this.hurt(u, v, u.atk);
-              if (D.cleave)
+              const wide = u.wide || D.cleave; // how much of the blow reaches whoever stands right beside
+              if (wide)
                 for (const x of this.side(1 - u.side))
-                  if (x !== v && dist(x, v) <= 1 && dist(u, x) <= 1) this.hurt(u, x, u.atk * D.cleave);
+                  if (x !== v && dist(x, v) <= 1 && dist(u, x) <= u.reach) this.hurt(u, x, u.atk * wide);
               if (D.burn && !v.dead) v.burn = { n: u.atk * D.burn.per, till: this.t + sec(D.burn.seconds) + 1, by: u };
               if (D.chills && !v.dead) {
                 v.slowBy = 0.25;
@@ -940,6 +942,13 @@
       const d = LF.foes[f.id];
       f.hp = (row.hp * scale * d.hp * part(f)) / H;
       f.attack = ((row.dps * scale * d.dps * part(f)) / D) * d.every;
+    }
+    // One blow at a time is too little against so many heroes, unless each blow fells one. So a boss starts gently and gets angrier
+    const A = LF.economy.anger,
+      boss = n >= A.from && list.find(f => LF.foes[f.id].boss);
+    if (boss) {
+      list.swells = n % 50 ? A.each : A.hall;
+      boss.wide = n >= A.full ? 1 : n >= A.half ? 0.5 : 0;
     }
     return list;
   };

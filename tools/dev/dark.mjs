@@ -1,0 +1,219 @@
+/* dark.mjs: a phone can go dark at any moment, for a minute or for a night, and the system may close the game meanwhile. Nothing the player has earned or been asked may be lost by it,
+   and nobody goes to the next level before the player has said so. Every line below is one such moment. Ends with a fault when something is not as it should be */
+import { open } from './browser.mjs';
+
+/* a clock that can jump, also from one start of the game to the next, and a phone that can go dark */
+const clock = () => {
+  const now = Date.now.bind(Date),
+    key = 'dark.clock';
+  let ahead = +(localStorage.getItem(key) || 0),
+    dark = false;
+  Date.now = () => now() + ahead;
+  Object.defineProperty(document, 'hidden', { get: () => dark });
+  window.later = ms => localStorage.setItem(key, (ahead += ms));
+  window.sleep = ms => {
+    for (dark of [true, false]) {
+      document.dispatchEvent(new Event('visibilitychange'));
+      if (dark) later(ms);
+    }
+  };
+};
+const HOUR = 3600e3,
+  g = await open({ dots: 1, early: clock }),
+  { page } = g,
+  wait = ms => page.waitForTimeout(ms);
+let wrong = 0;
+const check = (what, ok, more = '') => {
+  if (!ok) wrong++;
+  console.log(`${ok ? 'yes ' : 'NO  '} ${what}${ok ? '' : ' ' + JSON.stringify(more)}`);
+};
+/* a band that stands before a stage, with the next fight an easy one */
+const begin = (stage, strong = 60) =>
+  page.evaluate(
+    ([stage, strong]) => {
+      const A = LF.app,
+        G = LF.game;
+      LF.tale.end();
+      if (!document.querySelector('#sheet').hidden) LF.ui.close();
+      localStorage.removeItem('longfire.save');
+      A.S = G.fresh();
+      const S = A.S;
+      for (let n = 1; n < stage; n++) {
+        S.best = n;
+        if (LF.cairn(n).boss) G.bossFirst(S, n);
+        if (n % 50 === 0) G.choose(S, LF.cairn(n).hall.id, 'settle');
+      }
+      G.join(S);
+      Object.assign(S, { stage, runBest: S.best, fire: 200 });
+      S.tally.clears = stage;
+      for (const id in S.heroes) S.heroes[id].lv = strong;
+      LF.tale.catchUp(S);
+      A.placing = false;
+      A.enter(true);
+      LF.ui.build();
+      LF.save.store(S);
+    },
+    [stage, strong],
+  );
+/* the system closes the game, and the player opens it again some time later */
+const again = async (ms = 0) => {
+  await page.evaluate(ms => {
+    LF.save.store(LF.app.S);
+    LF.save.store = () => {}; // closed: nothing is written any more
+    later(ms);
+  }, ms);
+  await page.reload();
+  await page.waitForFunction(() => globalThis.LF?.app?.S);
+  await wait(900);
+};
+const see = f => page.evaluate(f),
+  asked = () => see(() => !!document.querySelector('#sheet [data-c]') && !document.querySelector('#sheet').hidden),
+  told = () => see(() => !!document.querySelector('#sheet .kraka') && !document.querySelector('#sheet').hidden),
+  purse = () => see(() => LF.app.S.silver),
+  goesOn = async () => {
+    for (let i = 0; i < 60; i++) {
+      if (await see(() => ['march', 'fight'].includes(LF.app.phase) && !LF.sail.open)) return true;
+      await see(() => LF.sail.skip?.());
+      await wait(200);
+    }
+    return false;
+  },
+  dark = async hours => {
+    await page.evaluate(ms => sleep(ms), hours * HOUR);
+    await wait(400);
+  },
+  take = async () => {
+    await page.click('#sheet .btn.big');
+    await wait(400);
+  },
+  tap = async () => {
+    for (let i = 0; i < 90 && (await see(() => LF.tale.on)); i++) {
+      await see(() => document.querySelector('#tale').click());
+      await wait(40);
+    }
+  };
+/* wins the fight in front of the band, and taps through whatever is said until the question stands there */
+const win = async () => {
+  await see(() => {
+    const A = LF.app;
+    A.S.settings.speed = 2;
+    for (let i = 0; i < 4000 && !['won', 'choice', 'lost'].includes(A.phase); i++) A.advance(0.05);
+  });
+  await wait(1300);
+  await tap();
+  await wait(500);
+};
+const answer = async w => {
+  await page.click(`#sheet [data-c="${w}"]`);
+  await page.click('#sheet .btn.big');
+  await wait(300);
+  await tap();
+  await wait(600);
+};
+
+/* ---------- the question at the end of a hall ---------- */
+await begin(50);
+await win();
+check('Fenrir falls, and the question is there', await asked(), await see(() => [LF.app.phase, LF.app.S.stage]));
+await again();
+check('closed at the question, opened at once: it is asked again', await asked());
+await again(9 * HOUR);
+check('closed at the question for a night: first the telling', await told());
+check('nobody went on without an answer', await see(() => LF.app.S.best === 50), await see(() => LF.app.S.best));
+await take();
+await tap();
+check('then the question', await asked());
+await dark(2);
+check('dark for two hours at the question: a telling again', await told());
+await take();
+check('and the question again', await asked());
+await answer('settle');
+check('the answer counts', await see(() => LF.app.S.choices.fellsend === 'settle' && LF.app.S.people === 12));
+check('and nobody asks twice', !(await asked()));
+check('the band goes on', await goesOn(), await see(() => LF.app.phase));
+await again();
+check('nor after the next start', !(await asked()));
+
+/* ---------- a hall that is won while the player is away ---------- */
+await begin(98);
+await dark(8);
+check('won in the night: the telling', (await told()) && (await see(() => LF.app.S.best === 100)));
+await again();
+check('closed before it was read: the question is still asked', await asked());
+await answer('raid');
+check('and answered', await see(() => LF.app.S.choices.keelroof === 'raid'));
+check('the band goes on', await goesOn(), await see(() => LF.app.phase));
+
+/* ---------- the same with no fight won since the start ---------- */
+await begin(149);
+await again(8 * HOUR);
+await take();
+await answer('settle');
+check('won in the night, answered in the morning: the band goes on', await goesOn(), await see(() => LF.app.phase));
+
+/* ---------- the boat waits for the word ---------- */
+await begin(13);
+await win();
+const waits = () => see(() => LF.sail.phase === 'wait' && !document.querySelector('#rivergo').hidden),
+  earned = await purse();
+check('after a win the boat waits on the map', await waits(), await see(() => [LF.app.phase, LF.sail.phase]));
+await wait(5000);
+check('and goes on waiting', (await waits()) && (await see(() => LF.app.phase === 'sail')));
+check('and they earn while it does', (await purse()) > earned);
+await page.tap('#where');
+await wait(500);
+check('the river can be looked along meanwhile', await see(() => LF.sail.phase === 'look'));
+await page.tap('#rivershut');
+await wait(500);
+check('and the boat still waits', await waits(), await see(() => [LF.app.phase, LF.sail.phase]));
+await dark(1 / 120);
+check('dark for half a minute: it still waits', await waits());
+await page.tap('#rivergo');
+check('a tap, and the boat sails', await see(() => LF.sail.phase === 'sail'));
+check('and the next level begins', (await goesOn()) && (await see(() => LF.app.S.stage === 14)));
+await see(() => {
+  const A = LF.app;
+  while (A.phase !== 'fight') A.advance(0.05);
+  for (const u of A.battle.units) if (u.side) u.atk = u.hp = u.max = 1e30;
+  for (let i = 0; i < 9000 && A.phase !== 'lost'; i++) A.advance(0.05);
+});
+await wait(400);
+check('beaten: they fall back one', await see(() => LF.app.S.stage === 13 && LF.app.S.wall === 14));
+await see(() => {
+  const A = LF.app;
+  LF.sail.trip = () => (window.sailed = true);
+  for (let k = 0, i = 0; k < 30 && i < 90000; i++) {
+    const was = A.phase;
+    A.advance(0.05);
+    if (A.phase === 'won' && was !== 'won') k++;
+  }
+});
+check('and earn there until they are sent again', await see(() => LF.app.S.stage === 13 && !window.sailed));
+await page.tap('#retry');
+await wait(300);
+check('a tap sends them back', await see(() => LF.app.S.stage === 14));
+await page.reload();
+await wait(1500);
+
+/* ---------- a night's pay ---------- */
+await begin(20, 12);
+const before = await purse();
+await dark(8);
+const first = await see(() => LF.app.S.owed?.silver);
+check('a night away earns something', first > 0, first);
+await dark(3);
+const both = await see(() => LF.app.S.owed?.silver);
+check('put away with the telling still open: both are owed', both > first * 1.2, [first, both]);
+await take();
+const after = await purse();
+check('and both are paid', Math.abs(after - before - both) < both * 0.02, [before, both, after]);
+await dark(5);
+const owed = await see(() => LF.app.S.owed?.silver),
+  had = await purse();
+await again();
+check('closed before the pay was taken: it is there at the next start', (await purse()) >= had + owed, [had, owed]);
+check('and nothing is owed any more', await see(() => !LF.app.S.owed));
+
+wrong += await g.close();
+console.log(wrong ? `${wrong} things went wrong` : 'Nothing was lost.');
+process.exit(wrong ? 1 : 0);

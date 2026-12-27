@@ -23,6 +23,9 @@ const PACE =
 LF.economy = {
   level: { growth: 1.05, every: 10, jump: 1.3, cost: 8, costGrowth: 1.08, bendAt: 12, bend: 2.6 },
   timing: { march: 2.4, pause: 0.9, limit: 30, clear: 10 },
+  // bosses, from Fenrir on: how much harder their side hits every second (hall: the last boss of a hall). From cairn 101 half of every blow
+  // reaches whoever stands right beside the hero it hits, from 151 all of it
+  anger: { from: 50, each: 1.1, hall: 1.08, half: 101, full: 151 },
   fire: {
     cost: 5,
     costGrowth: 1.3,
@@ -96,12 +99,13 @@ LF.economy = {
   retryAfter: 4,
   places: 5,
 };
-/* one cairn's numbers. Past the end of the table the last fifty cairns repeat, grown by as much as those fifty grew. */
+/* one cairn's numbers. Past the end of the table the last fifty cairns repeat, grown by as much as those fifty grew.
+   The growth is read off an ordinary cairn, because every boss's health and damage are measured for him alone. */
 LF.stageRow = n => {
   const at = (T, col) => {
     const M = T.length,
       turns = Math.max(0, Math.ceil((n - M) / 50));
-    return T[n - turns * 50 - 1][col] * (T[M - 1][col] / T[M - 51][col]) ** turns;
+    return T[n - turns * 50 - 1][col] * (T[M - 2][col] / T[M - 52][col]) ** turns;
   };
   const R = LF.cairns.rows,
     F = LF.build.pace === 'fast' && LF.cairns.fast;

@@ -19,10 +19,25 @@ A Norse idle RPG. The band fights its way up the last open river while the playe
 | `phone` | What turns the game into an Android and an iPhone app. The two projects are made fresh for every build and are never edited by hand |
 
 ## Before a build
-- `npm run check` lists what is missing and what still uses a stand-in.
+Node 24 or newer, and `npm ci` once.
+- `npm run check` lists what is missing and what still uses a stand-in, and reads every welcome back that Kraka can write.
 - `npm run pace` plays an hour without a screen and prints when each boss falls.
 - `npm run www` puts the phone version in `www/`. It stops if a test shortcut, a link to the internet or more than 60 MB got in.
 - `npm run format` lays the code out the same way everywhere. Run it before you hand in a change.
+
+## Trying it
+These open the game in Chrome by themselves. Pictures land in a folder called `longfire`, where the computer keeps its temporary files.
+
+| Command | What it does |
+| --- | --- |
+| `node tools/dev/play.mjs 1 50` | A tireless player. It plays from one stage to another on a fast clock, shuffles the band, presses buttons at random, closes the game in the middle of things, and ends with a fault if the game made an error or forgot something |
+| `node tools/dev/dark.mjs` | The phone goes dark at every awkward moment, for a minute or for a night. No question and no pay may be lost |
+| `node tools/dev/film.mjs boss STAGE=50` | One sheet of pictures of a moment. The other films are places, map, trips, smoke, choices and giants |
+| `node tools/dev/fights.mjs print before.json` | 2,400 fights without a screen. Do it before and after a change to the rules, and `fights.mjs differ` names the stages the change touched |
+| `npm run www`, then `node tools/dev/phone.mjs` | The phone version with a pretend phone behind it: back button, age check, second copy of the save |
+| `node tools/dev/speed.mjs start` | How long a first visit takes on a phone connection. `fight`, `parts` and `map` show what one picture spends its time on |
+| `node tools/dev/memory.mjs 1 60 200` | How much room the pictures take |
+| `node tools/dev/stills.mjs take before 60` | The painted land at one fixed moment, to compare dot for dot after a change |
 
 ## Phone builds
 GitHub makes them (`.github/workflows`). `phone/maker.json` holds what has to be known first:
@@ -44,4 +59,5 @@ Keys never go into the code. They live under Settings, Secrets and variables, Ac
 | [Capacitor](https://capacitorjs.com) and its App, Haptics and Preferences plugins | Puts the game in an app, handles the back button, the buzz and a second copy of the save | MIT |
 | Play Age Signals (Android), Declared Age Range (iPhone) | The stores' own age check, used once a start and only where a law asks for it | Google's and Apple's terms |
 | [Prettier](https://prettier.io) | Lays the code out. Only for whoever works on the game, never in it | MIT |
+| [Playwright](https://playwright.dev) | Presses the buttons when the game is tried by itself. Never in the game either | Apache 2.0 |
 | [Grenze](https://github.com/Omnibus-Type/Grenze) | The letters, about 80 KB | SIL Open Font License 1.1, in `assets/fonts/OFL.txt` |

@@ -1,6 +1,7 @@
 # Makes the Android game when something about the phone build changes, or when somebody asks for it (Actions, Android,
 # Run workflow). With the signing key in the repository's secrets it makes the file for Google Play (.aab) and one to
-# install by hand (.apk). Without the key it makes a test version only.
+# install by hand (.apk). Without the key it makes a test version only. Started by hand, it also opens the game on a simulated
+# phone. The game started there on 2026-12-27, but the simulated phone itself stopped when its screen was captured.
 name: Android
 on:
   push:
@@ -40,7 +41,7 @@ jobs:
         run: |
           cd android && ./gradlew assembleDebug assembleRelease
       - name: Make room for a simulated phone and let it use the machine's speed
-        if: env.KEY == ''
+        if: env.KEY == '' && github.event_name == 'workflow_dispatch'
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc # tools on GitHub's machine that this build doesn't use
           (cd android && ./gradlew --stop) # it would keep a few GB of memory that the simulated phone needs
@@ -48,7 +49,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Open it on a simulated phone
-        if: env.KEY == ''
+        if: env.KEY == '' && github.event_name == 'workflow_dispatch'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

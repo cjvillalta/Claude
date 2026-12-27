@@ -9,6 +9,12 @@
     Haptics.impact({ style: kind === 'heavy' ? 'HEAVY' : 'LIGHT' }).catch(() => {});
   };
 
+  /* the bar at the bottom of an iPhone gets out of the way. On Android the same call would take the player's buttons, so it is left alone there */
+  if (C.getPlatform() === 'ios')
+    C.registerPlugin('SystemBars')
+      .hide({ bar: 'NavigationBar' })
+      .catch(() => {});
+
   /* the save is written twice: to the page's own storage, which a phone short of space may clear, and to the app's settings, which it won't */
   const KEY = 'longfire.save',
     load = LF.save.load,

@@ -26,6 +26,7 @@
     stepIn: 0,
     talk: [],
     talkIn: 0,
+    idleIn: 0,
     frames: 0,
     late: 0,
     pace: { t: 0, n: 0, late: 0, bad: 0 },
@@ -66,7 +67,11 @@
         this.last = t;
         this.loop(t);
       });
-      if (!fresh) this.comeBack(away);
+      // a phone that went dark in the middle of the last telling, or of a question, still owes both
+      if (!fresh && !this.comeBack(away)) {
+        this.paid(G.takeSpoils(S));
+        this.ask();
+      }
       // paid for, but the phone went out before it was handed over
       if (LF.services.shop.real)
         LF.services.shop
@@ -170,6 +175,7 @@
       const S = this.S;
       this.tales = back ? [] : LF.tale.due(S, S.stage, 'before');
       LF.tale.warm(S);
+      this.mapless = 0;
       const C = LF.cairn(S.stage),
         was = Sc.place;
       LF.sail.warm(S.stage);
@@ -228,6 +234,15 @@
         paused = LF.tale.on || (!$('#sheet').hidden && $('#sheet').dataset.hold);
       Sc.speed = sp;
       S.played += dt;
+      if (LF.sail.stay && !paused && (this.idleIn += dt) >= 1) {
+        // a boat that waits earns what it would earn with the game closed
+        const p = G.payOf(S, this.idleIn / 3600);
+        this.idleIn = 0;
+        S.silver += p.silver;
+        S.tally.silver += p.silver;
+        S.iron += p.iron;
+        S.marks += p.marks;
+      }
       Sc.day += ((G.hourLeft(S) ? 1 : 0) - Sc.day) * Math.min(1, dt * 0.8);
       if (!paused) this.advance(dt * sp);
       if (!paused || LF.sail.all) LF.sail.update(LF.sail.phase === 'look' || LF.sail.all ? dt : dt * Math.min(2, sp));
@@ -308,18 +323,18 @@
           this.battle.step();
         }
         this.tau = this.battle.t + Math.min(1, this.acc / step);
+        if (this.battle.swells && !this.atGate && this.battle.t > 50) this.once('anger', () => U.kraka(T.anger));
         if (this.battle.over) this.finish();
       } else if (this.phase === 'won' || this.phase === 'lost') {
-        this.part += dt / (this.phase === 'won' ? 0.8 : 1.2);
-        if (this.atGate) this.part = Math.min(1, this.part);
-        else if (this.part >= 1) {
-          if (this.phase === 'lost') this.enter(false, true);
-          else this.sailOn();
-        }
+        this.part = Math.min(1, this.part + dt / (this.phase === 'won' ? 0.8 : 1.2));
+        if (this.part < 1 || this.atGate) return;
+        if (this.phase === 'lost') this.enter(false, true);
+        else this.sailOn(dt);
       }
     },
-    /* after a win the boat takes them to the next stop. When they stay where they are, or the river isn't loaded yet, they simply walk on */
-    sailOn() {
+    /* after a win the boat takes them to the next stop. To ground nobody has won yet it goes only when the player says so; ground they know from before a Rekindling it passes by itself.
+       When they stay where they are, they simply go on */
+    sailOn(dt = 0) {
       const S = this.S,
         from = this.beat,
         told = LF.tale.due(S, from, 'after');
@@ -331,13 +346,22 @@
         LF.tale.play(told, () => this.sailOn());
         return;
       }
-      if (S.stage !== from + 1 || LF.sail.open || !LF.sail.ready(from) || (S.settings.sail === false && from % 10)) {
+      if (S.stage !== from + 1 || LF.sail.open) {
         this.enter(false);
+        return;
+      }
+      if (!LF.sail.ready(from)) {
+        // the map is still being fetched. They stand by their fire until it is there, but not for ever
+        this.phase = 'won';
+        this.part = 1;
+        this.mapless = (this.mapless || 0) + dt;
+        if (this.mapless > 6) this.enter(false);
         return;
       }
       this.phase = 'sail';
       LF.sail.trip(from, S.stage, {
         first: this.fresh,
+        stay: S.stage > S.best,
         done: () => {
           this.enter(false, false, true);
           if (from === 1) this.once('crossed', () => U.kraka(T.firstCrossing));
@@ -356,6 +380,7 @@
         C = LF.cairn(n),
         boss = C.boss && C.place.boss,
         out = G.settleFight(S, rep);
+      if (S.wall && n < S.wall) S.stage = n; // they earn where they are until the player sends them back to whoever beat them
       this.beat = n;
       this.fresh = out.first;
       this.phase = rep.win ? 'won' : 'lost';
@@ -375,13 +400,7 @@
         if (!out.choice) this.opened(G.openDoor(S));
         if (out.choice) {
           this.phase = 'choice';
-          setTimeout(
-            () =>
-              LF.tale.play(LF.tale.due(S, n, 'after'), () =>
-                U.later(() => U.choice(out.choice, c => this.choose(out.choice, c))),
-              ),
-            900,
-          );
+          setTimeout(() => this.ask(), 900);
         }
       } else {
         LF.audio.play('lose');
@@ -389,7 +408,7 @@
           who = boss ? LF.foes[boss].name : 'They';
         U.toast(
           null,
-          `<b>${who} ${boss ? 'has' : 'have'} ${pc}% left.</b> ${S.tries === 1 ? `The band falls back one ${C.hall.marker} to earn.` : 'Raise the band, or arrange the board.'}`,
+          `<b>${who} ${boss ? 'has' : 'have'} ${pc}% left.</b> ${S.tries === 1 ? `The band falls back one ${C.hall.marker} to earn. Send them again when you’re ready.` : 'Raise the band, or arrange the board.'}`,
           { now: true },
         );
         if (!this.once('lost', () => U.kraka(K.board.first_lost_fight))) {
@@ -425,6 +444,30 @@
       LF.saga.write(this.S, `${h.name} joined the band. ${T.joins[id] || ''}`, 'boss');
       U.toast(id, `<b>${h.name} joins you</b><br>${T.joins[id] || ''}`);
       if (!this.S.board[id]) U.toast(null, `${h.short} is on the bench. Tap <b>Arrange</b> to give ${h.obj} a place.`);
+    },
+    /* Raid or Settle, for the hall that has been won. It is asked until there is an answer, however often the phone goes dark in between */
+    ask() {
+      const S = this.S,
+        hall = G.unanswered(S);
+      if (!hall) return false;
+      const n = LF.halls.findIndex(h => h.id === hall) * 50 + 50;
+      this.phase = 'choice';
+      this.beat = n; // where the boat sets off from once they have answered
+      this.fresh = S.best === n;
+      LF.tale.play(LF.tale.due(S, n, 'after'), () =>
+        U.later(() => S.choices[hall] || U.choice(hall, c => this.choose(hall, c))),
+      );
+      return true;
+    },
+    paid(p) {
+      if (!p) return;
+      U.toast(
+        null,
+        `<b class="pay">${['silver', 'iron', 'marks']
+          .filter(k => p[k] >= 1)
+          .map(k => U.ico(k) + U.short(p[k]))
+          .join(' ')}</b>`,
+      );
     },
     choose(hall, what) {
       const S = this.S,
@@ -577,7 +620,7 @@
 
     /* ---------- arranging the board ---------- */
     arrange(first) {
-      if (this.placing || this.atGate) return;
+      if (this.placing || this.atGate || this.phase === 'choice') return;
       LF.sail.stop();
       const S = this.S;
       if (S.wall) G.challenge(S);
@@ -785,9 +828,10 @@
         this.comeBack(ms);
       }
     },
+    /* says whether there was something to tell */
     comeBack(ms) {
       const S = this.S;
-      if (!S.tally.clears) return;
+      if (!S.tally.clears) return false;
       if (ms >= 60e3) LF.tale.end();
       const gift = G.newDay(S),
         st = G.away(S, ms),
@@ -802,30 +846,36 @@
               .map(([k, n]) => U.ico(k) + U.num(n))
               .join(' ')}</b>`,
           );
-        return;
+        return false;
       }
+      st.pay = G.owe(S, st.pay);
       const lines = LF.saga.ofReturn(S, st, home.lines),
-        door = st.choice ? null : G.openDoor(S, true);
+        door = st.choice ? null : G.openDoor(S, true),
+        was = this.untaken; // the last telling may still lie open. This one takes its place, with all that was in it
+      const news = (this.untaken = {
+        joined: [...(was?.joined || []), ...st.joined],
+        kit: [...(was?.kit || []), ...st.kit],
+        doors: [...(was?.doors || []), door].filter(Boolean),
+      });
       LF.services.track('return_shown', { hours: +st.hours.toFixed(2), lines: lines.length });
       LF.saga.write(S, lines.join(' '), 'home');
       this.placing = false;
       const read = performance.now();
       U.homecoming(st, lines, gift, home, () => {
         LF.services.track('return_read', { seconds: Math.round((performance.now() - read) / 1000) });
-        G.takeSpoils(S, st);
+        this.untaken = null;
+        G.takeSpoils(S);
         this.changed();
         U.build();
-        for (const id of st.joined) this.joined(id);
-        for (const k of st.kit) U.toast(null, `<b>${T.loot[k][0]}</b><br>${T.loot[k][1]}`);
-        this.opened(door);
-        if (st.choice)
-          LF.tale.play(LF.tale.due(S, S.best, 'after'), () =>
-            U.later(() => U.choice(st.choice, c => this.choose(st.choice, c))),
-          );
-        else if (late && !LF.tale.due(S, S.stage, 'before').length) LF.tale.play([late], () => this.enter(true));
+        for (const id of news.joined) this.joined(id);
+        for (const k of news.kit) U.toast(null, `<b>${T.loot[k][0]}</b><br>${T.loot[k][1]}`);
+        for (const k of news.doors) this.opened(k);
+        if (this.ask()) return;
+        if (late && !LF.tale.due(S, S.stage, 'before').length) LF.tale.play([late], () => this.enter(true));
         else this.enter(true);
       });
       this.enter(true);
+      return true;
     },
     /* what came in at home meanwhile. Boats that lie at the jetty are unloaded on a return, and whatever the cub dragged home counts once a day */
     homeAgain(gift, back) {
@@ -876,6 +926,8 @@
       this.placing = false;
       this.enter(true);
       U.open(null);
+      this.paid(G.takeSpoils(this.S));
+      this.ask();
       LF.save.store(this.S);
     },
     wipe() {

@@ -764,8 +764,10 @@
         }
       const b = this.battle;
       if (b && this.mode === 'fight') {
-        if (b.wall && b.wall.till > this.tau)
-          all.push([Math.max(...b.wall.cells.map(w => w[0])) + 0.6, () => this.wall(c, b.wall)]);
+        if (b.wall && b.wall.till > this.tau) {
+          const cells = this.tableAt(b.wall);
+          all.push([Math.max(...cells.map(q => q[0])) + 0.6, () => this.wall(c, cells)]);
+        }
         for (const q of b.fires || [])
           for (const [k, l] of q.cells)
             all.push([k + 0.3, () => this.fire(c, cellX(k, l), footY(k) + 4, 20 * kAt(k), k + l)]);
@@ -878,9 +880,14 @@
         c.fill();
       }
     },
-    /* Hakon's table on its edge */
-    wall(c, w) {
-      const cs = w.cells.slice().sort((a, b) => a[1] - b[1]),
+    /* Hakon's table on its edge. With a giant right in front of him it has no square to stand on, and he holds it up close */
+    tableAt(w) {
+      if (w.cells.length) return w.cells;
+      const { c, r } = this.battle.units.find(u => u.uid === w.by);
+      return [r - 1, r, r + 1].filter(q => q >= 0 && q < 5).map(q => [c + 0.23, q]);
+    },
+    wall(c, cells) {
+      const cs = cells.slice().sort((a, b) => a[1] - b[1]),
         Z = cs[0][0] + 0.62,
         x0 = xAt(cs[0][1] - 2.46, Z),
         x1 = xAt(cs[cs.length - 1][1] - 1.54, Z),
@@ -1213,6 +1220,7 @@
         c.rect(f.x - 200, f.y - 500, 400, 505);
         c.clip();
       } // half under the ground: nothing shows below it
+      this.anger(c, f);
       f.film.roll += fall;
       f.film.draw(
         c,
@@ -1226,6 +1234,48 @@
       if (deep) c.restore();
       TR.feet(this, c, f);
       this.marks(c, f);
+    },
+    /* most bosses hit harder with every second. It shows: red light behind them and on the ground, swelling with each beat, and sparks that fly off */
+    anger(c, f) {
+      const b = this.battle;
+      if (!f.boss || !b?.swells || this.mode !== 'fight' || !f.u || f.u.dead) return;
+      const second = this.tau / LF.Battle.STEPS,
+        whole = Math.floor(second),
+        much = clamp((Math.log(b.swells) * whole) / 1.8, 0, 1); // 1.8: six times as strong as at the start
+      if (!much) return;
+      const beat = this.calm ? 0 : (1 - (second - whole)) ** 3,
+        [, , w, h] = LF.film[f.id].down.idle1,
+        tall = f.y - this.headY(f),
+        wide = (tall * w) / h,
+        grow = 0.62 + 0.14 * much + 0.07 * beat,
+        a = (0.3 + 0.7 * much) * (0.8 + 0.2 * beat) * f.alpha;
+      const light = (x, y, rx, ry, a) => {
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, `rgba(255,70,34,${a})`);
+        g.addColorStop(0.6, `rgba(255,50,30,${a * 0.62})`);
+        g.addColorStop(1, 'rgba(255,30,30,0)');
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.translate(x, y);
+        c.scale(rx, ry);
+        c.fillStyle = g;
+        c.fillRect(-1, -1, 2, 2);
+        c.restore();
+      };
+      light(f.x, f.y - tall * 0.5, wide * grow + 26, tall * grow + 26, a * 0.75);
+      light(f.x, f.y, wide * 0.7, 46 * f.s, a * 0.6);
+      if (f.beat === whole) return;
+      f.beat = whole;
+      for (let i = 0; i < 4 + 9 * much; i++) {
+        const side = Math.random() * 2 - 1;
+        this.add(
+          'cinder',
+          f.x + side * wide * 0.5,
+          f.y - tall * (0.1 + 0.8 * Math.random()),
+          0.8 + Math.random() * 0.7,
+          { vx: side * 30, vy: -36 - Math.random() * 50, r: 1.6 + Math.random() * 2.2 },
+        );
+      }
     },
     /* what a fighter carries besides itself: a pledge, fire, ice, a net */
     marks(c, f) {
@@ -1362,7 +1412,7 @@
         c.lineCap = 'round';
         c.globalCompositeOperation = 'lighter';
         const cold = q.kind === 'dagny' || q.kind === 'flame',
-          hot = q.kind === 'eldrid' || q.kind === 'barrel',
+          hot = q.kind === 'eldrid' || q.kind === 'barrel' || q.kind === 'wyrm',
           from = Math.max(0, k - 0.5);
         for (const [w, al] of [
           [5, 0.22],
@@ -1405,6 +1455,10 @@
           c.arc(-Math.cos(a) * i * 7, -S(a) * i * 7, 5 - i, 0, 7);
           c.fill();
         }
+      } else if (q.kind === 'wyrm') {
+        // what a dragon throws: a ball of fire with a tail of smaller ones
+        for (let i = 3; i >= 0; i--) this.fire(c, -Math.cos(a) * i * 9, 7 - S(a) * i * 9, 11 - i * 2.2, i + 1);
+        LF.place.glow(c, 0, 0, 44, 0.8);
       } else if (q.kind === 'dagny') {
         c.fillStyle = 'rgba(191,227,238,.35)';
         c.beginPath();
@@ -1567,7 +1621,21 @@
           c.restore();
           continue;
         }
-        if (q.kind === 'burst') {
+        if (q.kind === 'cinder') {
+          c.globalCompositeOperation = 'lighter';
+          const x = q.x + q.vx * q.t + S(q.t * 9 + q.r * 5) * 3,
+            y = q.y + q.vy * q.t;
+          for (const [r, a] of [
+            [q.r * 2.6, 0.3],
+            [q.r, 1],
+          ]) {
+            c.globalAlpha = Math.min(1, out * 2) * a;
+            c.fillStyle = a === 1 ? '#ffd08a' : '#ff5a2a';
+            c.beginPath();
+            c.arc(x, y, r, 0, 7);
+            c.fill();
+          }
+        } else if (q.kind === 'burst') {
           c.globalAlpha = out * 0.75;
           c.fillStyle = q.col;
           c.translate(q.x, q.y);

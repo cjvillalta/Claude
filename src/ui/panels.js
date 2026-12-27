@@ -399,7 +399,7 @@
       p.innerHTML = `${bossKey ? `<div class="hint">${ico('feathers')}<span>${LF.told.boss_hints[bossKey]}</span></div>` : ''}<div class="box"><h3>Standing against you</h3><div class="list">${foes
         .map(id => {
           const f = LF.foes[id];
-          return `<div><span class="grow"><b>${f.boss ? f.name : f.counted.replace('{n}', num(count(id))).replace(/^./, c => c.toUpperCase())}</b><br><small>${f.boss ? T.bossHint[id] : T.foeHint[id]}</small></span></div>`;
+          return `<div><span class="grow"><b>${f.boss ? f.name : LF.saga.count(id, count(id))}</b><br><small>${f.boss ? T.bossHint[id] : T.foeHint[id]}</small></span></div>`;
         })
         .join('')}</div></div><div class="box"><h3>Bonds</h3><div class="list">${Object.keys(LF.bonds)
         .filter(k => own[k].n)

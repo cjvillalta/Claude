@@ -58,8 +58,7 @@
       d.querySelector('.btn').onclick = () => {
         LF.audio.start();
         LF.audio.play('purse');
-        this.close();
-        done();
+        this.close(done);
       };
     },
 
@@ -134,9 +133,7 @@
           go.textContent = c[w][0];
         };
       go.onclick = () => {
-        if (!w) return;
-        this.close();
-        done(w);
+        if (w) this.close(() => done(w));
       };
     },
 
@@ -166,7 +163,7 @@
           `<label class="set">${t}<input type="checkbox" data-k="${k}" ${(st[k] ?? on) ? 'checked' : ''}></label>`,
         key = (a, t) => `<button class="btn dark" data-a="${a}">${t}</button>`;
       const d = this
-        .sheet(`<button class="close" aria-label="Close">×</button><div class="pad"><h2>Settings</h2>${row('sound', 'Sounds')}${row('music', 'Music', true)}${row('large', 'Larger text')}${row('calm', 'Less motion')}${row('sail', 'Ship map after every win', true)}
+        .sheet(`<button class="close" aria-label="Close">×</button><div class="pad"><h2>Settings</h2>${row('sound', 'Sounds')}${row('music', 'Music', true)}${row('large', 'Larger text')}${row('calm', 'Less motion')}
       <div class="box"><h3>Your save</h3><p class="dim small">The game saves itself on this device every few seconds.</p><div class="tools">${key('copy', 'Copy save code')}${key('load', 'Load a code')}${key('wipe', 'Start over')}</div><div class="code"></div></div>
       <div class="box"><h3>About Longfire</h3><div class="tools">${key('report', 'Test report')}${key('privacy', 'Privacy policy')}${key('credits', 'Credits and licences')}</div><div class="code"></div></div>
       ${LF.tester ? `<div class="box"><h3>For testing</h3><p class="dim small">These won’t be in the finished game.</p><div class="tools">${LF.tester.map(([t], i) => key('t' + i, t)).join('')}</div></div>` : ''}<p class="dim small version">Version ${LF.build.version}</p></div>`);
