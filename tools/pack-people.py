@@ -1,13 +1,15 @@
 """pack-people.py [id ...]: the big portraits for the story scenes. Reads see-through pictures from the folders below (the newest wins; cutout.py makes them from the cards),
 fades them out at the bottom, writes assets/people/<id>.webp and the list in src/data/people.js. Every picture keeps the card's framing, so all heads sit at the same height.
+Portraits in DONE are painted like the heroes and come finished: they are copied as they are.
 """
 
-import sys, os, glob, json
+import sys, os, glob, json, shutil
 import numpy as np
 from PIL import Image, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FROM = ['/mnt/project-files/art/people', '/home/user/art2/cut']
+DONE = '/mnt/project-files/art/people/finished'
 OUT = f'{ROOT}/assets/people'
 W, H = 620, 853
 os.makedirs(OUT, exist_ok=True)
@@ -17,6 +19,7 @@ for d in FROM:
         i = os.path.basename(f)[:-4]
         if i != 'hall' and (i not in got or os.path.getmtime(f) > os.path.getmtime(got[i])):
             got[i] = f
+done = {os.path.basename(f)[:-5]: f for f in glob.glob(f'{DONE}/*.webp')}
 
 
 def grade(im):
@@ -39,7 +42,11 @@ def grade(im):
     return Image.fromarray(a)
 
 
-for i in sys.argv[1:] or sorted(got):
+for i in sys.argv[1:] or sorted({*got, *done}):
+    if i in done:
+        shutil.copyfile(done[i], f'{OUT}/{i}.webp')
+        print(i, 'copied', os.path.getsize(done[i]) // 1024, 'KB')
+        continue
     if i not in got:
         print(i, 'has no picture')
         continue

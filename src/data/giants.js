@@ -5,26 +5,26 @@
   const LF = globalThis.LF,
     sweep = (says, o) => ({ kind: 'sweep', first: 5, every: 9, power: 2, says, ...o }),
     HOW = {
-      skrymir: { might: 0.6, every: 2.2, trick: sweep('He turns over in his sleep') },
-      logi: { might: 0.76, every: 1.5, trick: sweep('He’s seen something to eat', { every: 7, power: 1.8 }) },
+      skrymir: { might: 0.95, every: 2.2, trick: sweep('He turns over in his sleep') },
+      logi: { might: 1, every: 1.5, trick: sweep('He’s seen something to eat', { every: 7, power: 1.8 }) },
       hugi: {
-        might: 0.4,
+        might: 0.65,
         every: 1.1,
         trick: { kind: 'spear', first: 4, every: 6, power: 2, says: 'He’s already there' },
       },
       cat: {
         look: 'greycat',
-        might: 1.5,
+        might: 1.4,
         every: 1.8,
         trick: { kind: 'sweep', first: 6, every: 9, power: 2.2, says: 'It stretches' },
       },
       elli: {
-        might: 2.4,
+        might: 1.95,
         every: 2,
         trick: { turns: ['half', 'sweep'], first: 6, every: 6, power: 2, share: 0.5, says: 'She holds out her hand' },
       },
       host: {
-        might: 0.52,
+        might: 0.75,
         every: 1.8,
         trick: { kind: 'breath', first: 5, every: 9, power: 2.4, says: 'He yawns, and you all step closer' },
       },

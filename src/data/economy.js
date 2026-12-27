@@ -9,8 +9,9 @@ const PACE =
         raid: { hours: 72 },
         settle: { hours: 6, people: 12 },
         tide: 6,
-        ahead: 4 * 3600,
+        ahead: 24 * 3600,
         worth: 1,
+        least: 3,
       }
     : {
         rekindleFrom: 50,
@@ -23,6 +24,7 @@ const PACE =
         tide: 0.1,
         ahead: 15 * 60,
         worth: 2,
+        least: 1,
       };
 LF.economy = {
   level: { growth: 1.05, every: 10, jump: 1.3, cost: 8, costGrowth: 1.08, bendAt: 12, bend: 2.6 },
@@ -53,6 +55,7 @@ LF.economy = {
     // Kraka looks so many seconds ahead, and advises it if that gets them so many stops further, and whoever beat them wouldn't fall in so many seconds anyway
     ahead: PACE.ahead,
     worth: PACE.worth,
+    least: PACE.least, // and only when the ashes bring the fire so many levels
     wait: 120,
   },
   orders: {
@@ -112,7 +115,9 @@ LF.economy = {
   },
   doubleFrom: 11,
   retryAfter: 4,
-  places: 5,
+  places: 5, // and one more with each hall that burns again
+  mostPlaces: 7,
+  payers: 5, // so many of them are raised with silver. Whoever is below the fifth comes along
 };
 /* one cairn's numbers. Past the end of the table the last fifty cairns repeat, grown by as much as those fifty grew.
    The growth is read off an ordinary cairn, because every boss's health and damage are measured for him alone. */

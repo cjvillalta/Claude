@@ -81,10 +81,11 @@
         this.counted = { key, wall: S.wall, sum: was?.wall === S.wall ? was.sum : null, fights: G.ahead(S) };
       return this.counted.sum;
     },
-    /* every frame: a few thousandths of a second of counting, as long as there is something to count */
+    /* every frame: a few thousandths of a second of counting, as long as there is something to count. While the card is up nothing much moves, so then there is more time for it */
     countOn() {
-      const q = this.counted;
-      for (const t = performance.now(); q?.fights && performance.now() - t < 4;) {
+      const q = this.counted,
+        most = this.down ? 9 : 4;
+      for (const t = performance.now(); q?.fights && performance.now() - t < most;) {
         const { done, value } = q.fights.next();
         if (!done) continue;
         q.fights = null;

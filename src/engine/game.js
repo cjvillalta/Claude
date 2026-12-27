@@ -79,7 +79,7 @@
     Math.min(E.fire.hoursMax, E.fire.hours + E.fire.hoursStep * (S.fire - 1)) +
     G.cubHours(S) +
     (G.ringed(S) ? E.shop.ring.hours : 0);
-  G.places = S => E.places + Object.keys(S.choices).length; // a relit hall adds a place at the board
+  G.places = S => Math.min(E.mostPlaces, E.places + Object.keys(S.choices).length); // a relit hall adds a place at the board, up to seven
   G.owned = S => LF.heroOrder.filter(id => S.heroes[id]);
   /* stars come from copies: 3 for two stars, 9 for three, 27 for four */
   G.stars = n => E.stars.at.filter(k => n >= k).length;
@@ -559,6 +559,7 @@
   G.welcome = (S, id) => {
     const low = Math.min(...Object.values(S.heroes).map(h => h.lv));
     S.heroes[id] = { lv: Math.max(1, low - 4), n: 1 };
+    S.heroes[id].lv = G.level(S, id);
     if (S.auto) S.board = G.arrange(S);
     else if (Object.keys(S.board).length < G.places(S)) {
       const used = new Set(Object.values(S.board).map(String));
@@ -595,12 +596,26 @@
     }
     return { n, cost: Math.ceil(c) };
   };
+  /* whoever is below the fifth fights at that level anyway (G.level), so they get there for nothing: only five are ever paid for */
   G.raise = (S, id, want) => {
     const { n, cost } = G.canRaise(S, id, want);
     if (!n) return 0;
     S.silver = Math.max(0, S.silver - cost);
     S.heroes[id].lv += n;
+    for (const k in S.heroes) S.heroes[k].lv = G.level(S, k);
     return n;
+  };
+  /* what it costs to get everyone on the board n levels further, the lowest first, as raiseAll does it */
+  G.costAll = (S, n) => {
+    const T = { ...S, heroes: Object.fromEntries(Object.entries(S.heroes).map(([id, h]) => [id, { ...h }])) },
+      short = () => Object.keys(S.board).filter(id => T.heroes[id].lv < S.heroes[id].lv + n);
+    let c = 0;
+    for (let ids = short(); ids.length; ids = short()) {
+      const id = ids.reduce((a, b) => (T.heroes[b].lv < T.heroes[a].lv ? b : a));
+      c += Math.ceil(G.levelCost(T.heroes[id].lv++));
+      for (const k in T.heroes) T.heroes[k].lv = G.level(T, k);
+    }
+    return c;
   };
   /* spend silver on whoever is lowest, those on the board only */
   G.raiseAll = S => {
@@ -705,16 +720,21 @@
     const T = JSON.parse(JSON.stringify(S));
     if (fire) G.rekindle(T);
     while (G.feed(T));
-    if (fire) G.setOut(T);
+    yield;
+    if (fire) {
+      G.setOut(T);
+      yield;
+    }
     let s = 0,
       past = 0,
       known = '',
       asked = '',
+      shape = '', // as G.shape says it, or nothing when something about them has changed
       rep;
     while (s < seconds && !G.unanswered(T)) {
       const n = T.stage,
-        fast = G.speed(T),
-        shape = G.shape(T);
+        fast = G.speed(T);
+      shape ||= G.shape(T);
       if (shape + n !== known) {
         known = shape + n;
         rep = G.battle(T).finish();
@@ -725,11 +745,13 @@
       s += took;
       if (T.hour.at) T.hour.at -= took * 1000; // the Wolf's Hour runs out meanwhile
       if (!past && T.stage > S.wall) past = s;
-      while (G.feed(T));
-      G.raiseAll(T);
+      if (T.stage > n) shape = ''; // new ground can bring gear, a piece with a name, somebody new
+      while (G.feed(T)) shape = '';
+      if (G.raiseAll(T)) shape = '';
       if (!T.wall) continue;
       if (n < T.wall) T.stage = n;
-      const now = G.shape(T) + T.wall;
+      shape ||= G.shape(T);
+      const now = shape + T.wall;
       if (now === asked) continue;
       asked = now;
       if (G.wouldWin(T)) G.challenge(T);
@@ -747,7 +769,7 @@
   /* how fast everything goes: the player's own setting, and twice that on ground they know well from before the fire burned down */
   G.speed = S => Math.min(3, (S.settings.speed || 1) * (S.runs > 0 && S.stage < S.best * 0.8 ? 2 : 1));
   /* beaten, and something in the ashes: then it's worth counting what starting over would bring */
-  G.mayBurn = S => !!S.wall && S.tries > 0 && (G.ashes(S)?.up || 0) > 0;
+  G.mayBurn = S => !!S.wall && S.tries > 0 && (G.ashes(S)?.up || 0) >= E.rekindle.least;
   /* both ways, one fight at a time: after how many seconds they are back, and how many stops further that gets them after a while (E.rekindle.ahead) than going on as they are.
      like: how long it takes to get past whoever beat them if they go on as they are, or 0 if it takes longer than that.
      worth: it gets them further, or to the end of the hall sooner, and whoever beat them doesn't fall in a minute anyway. A player who starts over whenever this says so gets on faster than with any other rule we tried (tools/pace.mjs) */
@@ -790,7 +812,7 @@
       const own = G.owned(S),
         n = Math.min(own.length, G.places(S));
       let lv = 1;
-      for (let c = 0; lv < G.cap(S) && (c += n * G.levelCost(lv)) <= S.silver; lv++);
+      for (let c = 0; lv < G.cap(S) && (c += Math.min(n, E.payers) * G.levelCost(lv)) <= S.silver; lv++);
       S.board = G.arrange({
         ...S,
         stage: S.best,
@@ -1057,7 +1079,9 @@
       s.v++;
     }
     for (const id in s.heroes) if (!H[id]) delete s.heroes[id];
+    for (const id in s.heroes) s.heroes[id].lv = G.level(s, id);
     for (const id in s.board) if (!s.heroes[id]) delete s.board[id];
+    for (const id of Object.keys(s.board).slice(G.places(s))) delete s.board[id]; // there used to be nine places
     if (!Object.keys(s.board).length) s.board = G.arrange(s);
     G.seat(s);
     return s;

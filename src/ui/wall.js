@@ -115,7 +115,7 @@
         S = LF.app.S,
         ids = Object.keys(S.board),
         room = Math.min(...ids.map(id => G.cap(S) - S.heroes[id].lv)),
-        silver = d.win || !d.lacks ? 0 : ids.reduce((s, id) => s + G.costOf(S, id, d.lacks), 0) - S.silver,
+        silver = d.win || !d.lacks ? 0 : G.costAll(S, d.lacks) - S.silver,
         some = !d.win && d.ways.length > 0,
         levels = !d.win && d.lacks > 0 && d.lacks <= room,
         B = T.beaten;

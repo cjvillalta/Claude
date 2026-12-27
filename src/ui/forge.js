@@ -147,7 +147,9 @@
     },
     /* everything that has a name or has been cooled somewhere, for the list under the table */
     known(S) {
-      const keys = [...new Set([...Object.keys(S.named), ...Object.keys(S.called), ...Object.keys(S.bath)])];
+      const keys = [...new Set([...Object.keys(S.named), ...Object.keys(S.called), ...Object.keys(S.bath)])].filter(
+        key => parseInt(key) < G.places(S),
+      );
       if (!keys.length) return '';
       return `<div class="box"><h3>Pieces worth knowing</h3>${keys
         .map(key => {

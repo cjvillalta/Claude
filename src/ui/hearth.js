@@ -443,14 +443,14 @@
         }
       });
     },
-    /* eight lamps over the door, one for every dark hall */
-    lamps(x, ox, oy, k, t) {
-      const lit = Object.keys(LF.app.S.choices).length,
+    /* eight lamps over the door, one for every dark hall. burning: how many of them burn, and how far the last of those has caught (0 to 1) */
+    lamps(x, ox, oy, k, t, burning) {
+      const [lit, caught] = burning || [Object.keys(LF.app.S.choices).length, 1],
         im = U.pic('lamps');
       for (let i = 0; i < 8; i++) {
         const X = ox + (LAMP.x + LAMP.step * i) * k,
           Y = oy + LAMP.y * k,
-          on = i < lit,
+          on = i < lit - 1 ? 1 : i < lit ? caught : 0,
           sway = LF.scene.calm ? 0 : S(t * 1.1 + i) * 1.6 * k;
         x.strokeStyle = '#150a1a';
         x.lineWidth = 3 * k;
@@ -460,7 +460,7 @@
         x.stroke();
         if (on) {
           const g = x.createRadialGradient(X, Y + 34 * k, 2 * k, X, Y + 34 * k, 86 * k);
-          g.addColorStop(0, `rgba(255,200,104,${0.62 + 0.05 * S(t * 7 + i * 2)})`);
+          g.addColorStop(0, `rgba(255,200,104,${(0.62 + 0.05 * S(t * 7 + i * 2)) * on + 0.9 * S(on * Math.PI)})`);
           g.addColorStop(1, 'rgba(255,170,70,0)');
           x.save();
           x.globalCompositeOperation = 'lighter';
@@ -471,7 +471,11 @@
         x.save();
         x.translate(X + sway, Y + 14 * k);
         x.rotate(-sway * 0.03);
-        if (im) x.drawImage(im, on ? CELL[0] : 0, 0, ...CELL, -18 * k, -4 * k, 36 * k, 48 * k);
+        if (im) {
+          if (on < 1) x.drawImage(im, 0, 0, ...CELL, -18 * k, -4 * k, 36 * k, 48 * k);
+          x.globalAlpha = on;
+          if (on) x.drawImage(im, CELL[0], 0, ...CELL, -18 * k, -4 * k, 36 * k, 48 * k);
+        }
         x.restore();
       }
     },
@@ -508,8 +512,8 @@
       x.globalAlpha = 1;
     },
     /* the living parts of the upright hall in the story scenes: the lamps over the door, the low fire and its sparks. The painting itself lies under it as `cover` at 50% 30%.
-       burn: another fire than the one they have, in a hall that may be dark. Returns where the fire is, once the flames have loaded */
-    vaka(c, w, h, t, burn) {
+       burn: another fire than the one they have, in a hall that may be dark. burning: see lamps. Returns where the fire is, once the flames have loaded */
+    vaka(c, w, h, t, burn, burning) {
       const k = Math.max(w / TALL.w, h / TALL.h),
         ox = w / 2 - 585 * k,
         oy = (h - TALL.h * k) * 0.3 - TALL.y * k,
@@ -525,7 +529,7 @@
         c.fillStyle = `rgba(14,7,24,${dark})`;
         c.fillRect(0, 0, w, h);
       }
-      this.lamps(c, ox, oy, k, t);
+      this.lamps(c, ox, oy, k, t, burning);
       this.longfire(c, ox, oy, k, t, pow, rows);
       c.fillStyle = '#ffd48a';
       for (let i = 0; i < sparks; i++) {

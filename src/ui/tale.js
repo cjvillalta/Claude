@@ -8,10 +8,26 @@
     { $, el } = U,
     key = (hall, s) => `tale.${hall}.${s.id}`;
   const BACK = { Vaka: 'vaka', 'A hill, a long way off': 'hill' }; // places that aren't on the road have a picture of their own
-  const SHOWN = { 'fellsend.prologue': { 9: 'coal' } }; // lines that have a painting of their own. It fills the screen, and nobody stands in front of it
+  /* lines that have a painting of their own. It fills the screen, and nobody stands in front of it. `lamp` is the hall at Vaka, where one more lamp over the door catches fire */
+  const SHOWN = {
+    'fellsend.prologue': { 9: 'coal' },
+    'fellsend.settle': { 5: 'morning' },
+    'fellsend.raid': { 2: 'crooked', 5: 'prints' },
+    'fellsend.the_hearthstone': { 0: 'lamp', 1: 'ash', 2: 'words' },
+    'keelroof.the_hearthstone': { 0: 'lamp' },
+    'brightholt.the_hearthstone': { 0: 'lamp' },
+    'silverdeep.the_hearthstone': { 0: 'lamp' },
+  };
+  const SOUND = { coal: 'feed', morning: 'home', crooked: 'wave', prints: 'step', words: 'lead' };
+  const CHANGED = { 'fellsend.settle': { fenrir: 'fenrir_free' } }; // who looks different in one scene: when Fenrir speaks here, the sword is out
   const shown = q => SHOWN[`${q.hall}.${q.s.id}`] || {};
+  const painting = name => `assets/scenes/${name === 'lamp' ? 'vaka' : name}.webp`;
+  const CATCH = 1100; // how long the lamp stays cold, in milliseconds
   const NAMED = 'fellsend.prologue'; // under its last painting stands the name of the game
-  const face = who => LF.faces[who.toLowerCase()] || who.toLowerCase();
+  const face = (who, q) => {
+    const id = LF.faces[who.toLowerCase()] || who.toLowerCase();
+    return CHANGED[`${q.hall}.${q.s.id}`]?.[id] || id;
+  };
   const box = el(
     `<section id="tale" hidden role="dialog" aria-modal="true" aria-label="A scene"><div class="back"></div><div class="folk"></div><div class="one"></div><h1><strong>Longfire</strong><small>The gods are dead. Their promises aren’t.</small></h1><div class="words" aria-live="polite"><b></b><p></p><i></i></div><button class="skip">Skip</button></section>`,
   );
@@ -97,6 +113,7 @@
         return;
       }
       this.on = true;
+      for (const q of list) for (const p of Object.values(shown(q))) new Image().src = painting(p);
       this.queue = list.slice();
       this.done = done;
       LF.scene.still = true;
@@ -129,8 +146,7 @@
       back.replaceChildren();
       back.style.backgroundImage = b ? `url(assets/scenes/${b}.webp)` : '';
       if (b === 'vaka') this.hearth(back);
-      box.classList.remove('shown', 'named');
-      for (const p of Object.values(shown(q))) new Image().src = `assets/scenes/${p}.webp`;
+      box.classList.remove('shown', 'named', 'dawn');
       this.away = !!b; // the scene is somewhere else, and its painting fills the screen
       box.classList.toggle('away', this.away);
       LF.services.track('scene', { id: q.s.id });
@@ -143,11 +159,12 @@
       }
       this.step();
     },
-    /* the hall at Vaka is a painting, but its fire and the lamps over the door are alive */
-    hearth(back) {
+    /* the hall at Vaka is a painting, but its fire and the lamps over the door are alive. burning: only so many of them burn, and the last one catches while you look */
+    hearth(back, burning) {
       const cv = el('<canvas></canvas>'),
         x = cv.getContext('2d'),
-        q = Math.min(2, devicePixelRatio || 1);
+        q = Math.min(2, devicePixelRatio || 1),
+        from = performance.now();
       back.append(cv);
       const draw = now => {
         if (!cv.isConnected || box.hidden) return;
@@ -158,10 +175,26 @@
           cv.height = Math.round(h * q);
         }
         x.setTransform(q, 0, 0, q, 0, 0);
-        const there = U.vaka(x, w, h, LF.scene.calm ? 0 : now / 1000);
+        const caught = LF.scene.calm ? 1 : Math.min(1, Math.max(0, (now - from - CATCH) / 900)),
+          there = U.vaka(x, w, h, LF.scene.calm ? 0 : now / 1000, null, burning && [burning, caught]);
         if (!there || !LF.scene.calm) requestAnimationFrame(draw);
       };
       requestAnimationFrame(draw);
+    },
+    /* the painting of one line. If there is one already, the new one comes up over it */
+    paint(name) {
+      const one = box.querySelector('.one'),
+        there = box.classList.contains('shown'),
+        e = el(`<div data-of="${name}"${there ? ' class="over"' : ''}></div>`);
+      clearTimeout(this.clear);
+      if (!there) one.replaceChildren();
+      e.style.backgroundImage = `url(${painting(name)})`;
+      one.append(e);
+      if (name === 'lamp') this.hearth(e, LF.halls.findIndex(h => h.id === this.now.hall) + 1);
+      if (name === 'lamp') setTimeout(() => one.lastChild === e && LF.audio.play('feed'), LF.scene.calm ? 0 : CATCH);
+      else if (SOUND[name]) LF.audio.play(SOUND[name]);
+      if (name === 'morning') box.classList.add('dawn');
+      if (there) this.clear = setTimeout(() => [...one.children].forEach(c => c !== e && c.remove()), 1000);
     },
     /* the name of the game, once, in the place of the words under the last painting of the prologue. It goes by itself, or with a tap */
     name() {
@@ -222,15 +255,14 @@
       let [who, words] = s.lines[this.i];
       if (who === '{teller}') who = s.teller[LF.app.S.choices[this.now.hall]];
       const all = who === '*',
-        id = face(who);
+        id = face(who, this.now);
       if (!all) this.stand(id, who);
       for (const f of this.folk) f.el.classList.toggle('on', !all && f.id === id);
       box.classList.toggle('all', all);
       const one = shown(this.now)[this.i];
-      if (one) {
-        box.querySelector('.one').style.backgroundImage = `url(assets/scenes/${one}.webp)`;
-        LF.audio.play('feed');
-      }
+      if (one) this.paint(one);
+      else if (box.classList.contains('shown'))
+        this.clear = setTimeout(() => box.querySelector('.one').replaceChildren(), 600);
       box.classList.toggle('shown', !!one);
       const name = box.querySelector('b');
       name.textContent = all ? '' : who;
@@ -296,7 +328,7 @@
       for (const s of LF.scenes[C.hall.id] || [])
         if (s.n >= n && s.n <= n + 6)
           for (const [who] of s.lines) {
-            const id = face(who);
+            const id = face(who, { hall: C.hall.id, s });
             if (LF.people.includes(id) && !this.had?.has(id)) {
               (this.had ??= new Set()).add(id);
               new Image().src = `assets/people/${id}.webp`;

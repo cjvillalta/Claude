@@ -39,13 +39,34 @@
       back.hidden = !sum.back;
       far.hidden = false;
       if (w.last) {
-        back.innerHTML = `<span>${w.who} ${w.fall} in</span><b>${w.back}</b>`;
+        back.innerHTML = `<span>${w.who} ${w.fall} after</span><b>${w.back} of fighting</b>`;
         far.innerHTML = `<span>Like this it takes</span><b>${w.like}</b>`;
         return;
       }
-      back.innerHTML = `<span>Back here in</span><b>${w.back}</b>`;
-      far.innerHTML = `<span>In ${w.ahead}</span><b>${sum.further ? `${w.further} ${sum.further > 0 ? 'further' : 'behind'}` : 'no further than like this'}</b>`;
+      back.innerHTML = `<span>Back here after</span><b>${w.back} of fighting</b>`;
+      far.innerHTML = `<span>After ${w.ahead}</span><b>${sum.further ? `${w.further} ${sum.further > 0 ? 'further' : 'behind'}` : 'no further than like this'}</b>`;
     },
+    /* one of them gets stronger. Whoever is below the fifth comes along for nothing, and jumps too */
+    lift(id) {
+      const S = LF.app.S,
+        was = Object.entries(S.heroes).map(([k, h]) => [k, h.lv]);
+      if (!G.raise(S, id, this.step || 9999)) return false;
+      LF.audio.play('level');
+      const more = was.filter(([k, lv]) => S.heroes[k].lv > lv && S.board[k]);
+      for (const [k] of more) this.pop(k);
+      if (more.length > 1) this.along();
+      LF.app.changed();
+      return true;
+    },
+    liftAll() {
+      const S = LF.app.S;
+      if (!G.raiseAll(S)) return;
+      LF.audio.play('level');
+      LF.app.changed();
+      for (const id in S.board) this.pop(id);
+      if (Object.keys(S.board).length > E.payers) this.along();
+    },
+    along: () => LF.app.once('along', () => U.toast(null, T.along)),
     /* ---------- the quick row: whoever is on the board, one tap to raise, hold to look closer ---------- */
     crowded: S => (innerWidth - 66) / Object.keys(S.board).length < 50, // there's no room for more than four signs under a face
     quick(p, S) {
@@ -72,11 +93,7 @@
         b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(hold);
         b.onclick = () => {
           if (held) return;
-          if (G.raise(S, id, this.step || 9999)) {
-            LF.audio.play('level');
-            this.pop(id);
-            LF.app.changed();
-          } else {
+          if (!this.lift(id)) {
             LF.audio.play('tap');
             this.toast(
               id,
@@ -88,25 +105,13 @@
           }
         };
       }
-      p.querySelector('.every').onclick = () => {
-        if (G.raiseAll(S)) {
-          LF.audio.play('level');
-          LF.app.changed();
-          for (const id in S.board) this.pop(id);
-        }
-      };
+      p.querySelector('.every').onclick = () => this.liftAll();
     },
 
     /* ---------- the band ---------- */
     band(p, S) {
       p.innerHTML = `<div class="row"><button class="btn grow" id="all">Raise the band</button><div class="seg" role="group" aria-label="Levels at a time">${[1, 10, 0].map(n => `<button data-n="${n}">${n ? '×' + n : 'Max'}</button>`).join('')}</div></div><div class="cards"></div>`;
-      p.querySelector('#all').onclick = () => {
-        if (G.raiseAll(S)) {
-          LF.audio.play('level');
-          LF.app.changed();
-          for (const id in S.board) this.pop(id);
-        }
-      };
+      p.querySelector('#all').onclick = () => this.liftAll();
       for (const b of p.querySelectorAll('.seg button'))
         b.onclick = () => {
           this.step = +b.dataset.n;
@@ -124,11 +129,7 @@
         if (own) {
           c.querySelector('.art').onclick = () => this.hero(id);
           c.querySelector('.up').onclick = () => {
-            if (G.raise(S, id, this.step || 9999)) {
-              LF.audio.play('level');
-              this.pop(id);
-              LF.app.changed();
-            }
+            this.lift(id);
           };
         } else {
           c.querySelector('.up').textContent = h.join ? 'Cairn ' + h.join : 'By feather';
@@ -541,13 +542,12 @@
       for (const [id, c] of this.cards) {
         if (!S.heroes[id]) continue;
         const lv = S.heroes[id].lv,
-          eff = G.level(S, id),
           k = G.canRaise(S, id, this.step || 9999),
           room = G.cap(S) - lv,
           want = this.step ? Math.min(this.step, room) : Math.max(1, k.n),
           capped = room <= 0,
           cost = this.step ? G.costOf(S, id, want) : k.n ? k.cost : G.costOf(S, id, 1);
-        c.lv.textContent = eff > lv ? `${lv} (${eff})` : 'Level ' + lv;
+        c.lv.textContent = 'Level ' + lv;
         c.off.hidden = !!S.board[id];
         const where = G.atSea(S, id) ? 'At sea' : 'Bench';
         if (c.off.textContent !== where) c.off.textContent = where;

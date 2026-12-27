@@ -56,7 +56,7 @@ for (let i = 0; i < 6; i++) {
     ' mean',
     mean(r.map(r => r.seconds)).toFixed(0),
     ' left standing',
-    r.map(r => 9 - r.fell.length).join(' '),
+    r.map((r, k) => Object.keys(bands[k].board).length - r.fell.length).join(' '),
   );
 }
 console.log('bands at', bands.map(b => b.best).join(' '), 'after', (clock / 3600).toFixed(0), 'h');

@@ -82,7 +82,7 @@
             : `${x.embers} embers and ${x.minutes >= 1 ? 'a heap of' : 'a little'} silver now`;
         };
       const d = this.sheet(
-          `<div class="choice ${hall}"><header style="background-image:url(assets/scenes/choice-${hall}.webp)"></header><p>${c.one}</p><p>${c.two}</p><div class="pair"><button class="raid" data-c="raid"><b>${c.raid[0]}</b><small>${c.raid[1]}</small><em>${pay('raid')}</em></button><button class="settle" data-c="settle"><b>${c.settle[0]}</b><small>${c.settle[1]}</small><em>${pay('settle')}, and twelve pairs of hands for good</em></button></div><p class="dim small">Either way, a lamp is lit, there’s room for a ${['sixth', 'seventh', 'eighth'][Object.keys(S.choices).length] || 'new'} at the board, and the sun is back for an hour a day.</p><button class="btn big fire" disabled>Choose one</button></div>`,
+          `<div class="choice ${hall}"><header style="background-image:url(assets/scenes/choice-${hall}.webp)"></header><p>${c.one}</p><p>${c.two}</p><div class="pair"><button class="raid" data-c="raid"><b>${c.raid[0]}</b><small>${c.raid[1]}</small><em>${pay('raid')}</em></button><button class="settle" data-c="settle"><b>${c.settle[0]}</b><small>${c.settle[1]}</small><em>${pay('settle')}, and twelve pairs of hands for good</em></button></div><p class="dim small">${T.relit[Math.min(3, Object.keys(S.choices).length)]}</p><button class="btn big fire" disabled>Choose one</button></div>`,
           { full: true, hold: true },
         ),
         go = d.querySelector('.btn.big');
@@ -96,6 +96,7 @@
           d.querySelector('.pair').classList.add('chosen');
           go.disabled = false;
           go.textContent = c[w][0];
+          go.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); // on a small phone it is below the edge
         };
       go.onclick = () => {
         if (w) this.close(() => done(w));

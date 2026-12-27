@@ -47,9 +47,9 @@ LF.text = {
   /* the fire burns down, and they start over. {power} is worked out, so it's always right */
   ashes: {
     first: '<b>There’s a faster way.</b> {line} I’ve counted.',
-    now: 'Let the fire burn down, and raise them as they go. They’re back here in <b>{back}</b>, and in {ahead} they’re <b>{further} further</b> than like this.',
+    now: 'Let the fire burn down, and raise them as they go. After <b>{back}</b> of fighting they’re back here, and after {ahead} they’re <b>{further} further</b> than like this.',
     /* stuck at the last stop of a hall */
-    last: 'Let the fire burn down, and raise them as they go. {who} {fall} in <b>{back}</b>. Like this it takes <b>{like}</b>.',
+    last: 'Let the fire burn down, and raise them as they go. {who} {fall} after <b>{back}</b> of fighting. Like this it takes <b>{like}</b>.',
     more: 'more than {time}',
     stop: 'one stop',
     stops: '{n} stops',
@@ -128,5 +128,13 @@ LF.text = {
     more: '{heroes} belong in this one, and they’re at sea. The harbour can call them back.',
   },
   raiseFirst: '<b>Silver makes them stronger</b><br>Tap <b>All</b> to raise everybody, or tap one face.',
+  along: '<b>Five of them cost silver</b><br>Everybody else keeps up for nothing, on the bench too.',
+  /* under Raid and Settle: what every relit hall brings, the first, the second and so on */
+  relit: [
+    'Either way, a lamp is lit, there’s room for a sixth at the board, and the sun is back for an hour a day.',
+    'Either way, a second lamp is lit, and there’s room for a seventh at the board.',
+    'Either way, a third lamp is lit.',
+    'Either way, a fourth lamp is lit.',
+  ],
   gift: g => LF.fill(LF.text.gifts[(g.day - 1) % LF.text.gifts.length], { day: g.day, feathers: g.feathers }),
 };
