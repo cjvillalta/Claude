@@ -7,5 +7,4 @@ class GameViewController: CAPBridgeViewController {
     }
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .portrait }
-    override var prefersHomeIndicatorAutoHidden: Bool { true }
 }

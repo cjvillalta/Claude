@@ -1,5 +1,6 @@
-# Makes the Android game when something about the phone build changes, or when somebody asks for it (Actions, Android, Run workflow). With the signing key in the repository's secrets it makes the file for
-# Google Play (.aab) and one to install by hand (.apk). Without the key it makes a test version only.
+# Makes the Android game when something about the phone build changes, or when somebody asks for it (Actions, Android,
+# Run workflow). With the signing key in the repository's secrets it makes the file for Google Play (.aab) and one to
+# install by hand (.apk). Without the key it makes a test version only.
 name: Android
 on:
   push:
@@ -20,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
       - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: 21, cache: gradle }
+        with: { distribution: temurin, java-version: 21, cache: gradle, cache-dependency-path: package-lock.json }
       - run: npm ci
       - run: node tools/build.mjs
       - run: node phone/make.mjs android
